@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script src="markdown-it.min.js"></script>
+  <link id="theme-link" rel="stylesheet" href="light.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 16px;
+      overflow-x: hidden;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+    }
+    #content {
+      max-width: 100%;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+    /* All text elements force wrap */
+    #content p, #content li, #content h1, #content h2, #content h3,
+    #content h4, #content h5, #content h6, #content blockquote,
+    #content td, #content th {
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+    /* Code blocks: horizontal scroll with persistent scrollbar */
+    #content pre {
+      overflow-x: auto;
+      max-width: 100%;
+      -webkit-overflow-scrolling: touch;
+      position: relative;
+    }
+    /* Force visible scrollbar on code blocks */
+    #content pre::-webkit-scrollbar {
+      height: 6px;
+    }
+    #content pre::-webkit-scrollbar-track {
+      background: rgba(0,0,0,0.05);
+      border-radius: 3px;
+    }
+    #content pre::-webkit-scrollbar-thumb {
+      background: rgba(0,0,0,0.2);
+      border-radius: 3px;
+    }
+    #content pre::-webkit-scrollbar-thumb:hover {
+      background: rgba(0,0,0,0.35);
+    }
+    /* Inline code wraps */
+    #content code {
+      word-wrap: break-word;
+    }
+    #content pre code {
+      white-space: pre;
+      word-wrap: normal;
+    }
+    #content img { max-width: 100%; height: auto; }
+    #content table { border-collapse: collapse; width: 100%; }
+    #content th, #content td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+  </style>
+</head>
+<body>
+  <div id="content"></div>
+  <script>
+    var md = window.markdownit({ html: true, linkify: true, typographer: true });
+
+    function renderMarkdown(text) {
+      document.getElementById('content').innerHTML = md.render(text);
+    }
+
+    function setTheme(theme) {
+      document.getElementById('theme-link').href = theme + '.css';
+    }
+  </script>
+</body>
+</html>
