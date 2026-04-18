@@ -9,53 +9,35 @@
     * { box-sizing: border-box; }
     html, body {
       margin: 0;
-      padding: 16px;
+      padding: 0;
       overflow-x: hidden;
       word-wrap: break-word;
       overflow-wrap: break-word;
     }
     #content {
+      padding: 16px;
       max-width: 100%;
       overflow-wrap: break-word;
       word-wrap: break-word;
     }
-    /* All text elements force wrap */
     #content p, #content li, #content h1, #content h2, #content h3,
     #content h4, #content h5, #content h6, #content blockquote,
     #content td, #content th {
       overflow-wrap: break-word;
       word-wrap: break-word;
     }
-    /* Code blocks: horizontal scroll with persistent scrollbar */
     #content pre {
       overflow-x: auto;
       max-width: 100%;
       -webkit-overflow-scrolling: touch;
       position: relative;
     }
-    /* Force visible scrollbar on code blocks */
-    #content pre::-webkit-scrollbar {
-      height: 6px;
-    }
-    #content pre::-webkit-scrollbar-track {
-      background: rgba(0,0,0,0.05);
-      border-radius: 3px;
-    }
-    #content pre::-webkit-scrollbar-thumb {
-      background: rgba(0,0,0,0.2);
-      border-radius: 3px;
-    }
-    #content pre::-webkit-scrollbar-thumb:hover {
-      background: rgba(0,0,0,0.35);
-    }
-    /* Inline code wraps */
-    #content code {
-      word-wrap: break-word;
-    }
-    #content pre code {
-      white-space: pre;
-      word-wrap: normal;
-    }
+    #content pre::-webkit-scrollbar { height: 6px; }
+    #content pre::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); border-radius: 3px; }
+    #content pre::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 3px; }
+    #content pre::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.35); }
+    #content code { word-wrap: break-word; }
+    #content pre code { white-space: pre; word-wrap: normal; }
     #content img { max-width: 100%; height: auto; }
     #content table { border-collapse: collapse; width: 100%; }
     #content th, #content td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
@@ -66,13 +48,178 @@
   <script>
     var md = window.markdownit({ html: true, linkify: true, typographer: true });
 
+    // --- Source line tracking (data-source-line on block elements) ---
+    var blockRules = ['paragraph_open', 'heading_open', 'blockquote_open',
+      'bullet_list_open', 'ordered_list_open', 'table_open'];
+    blockRules.forEach(function(rule) {
+      var defaultRenderer = md.renderer.rules[rule];
+      md.renderer.rules[rule] = function(tokens, idx, options, env, self) {
+        var token = tokens[idx];
+        if (token.map && token.map.length) {
+          token.attrSet('data-source-line', String(token.map[0] + 1));
+        }
+        if (defaultRenderer) {
+          return defaultRenderer(tokens, idx, options, env, self);
+        }
+        return self.renderToken(tokens, idx, options);
+      };
+    });
+    var defaultFence = md.renderer.rules.fence;
+    md.renderer.rules.fence = function(tokens, idx, options, env, self) {
+      var token = tokens[idx];
+      var result = defaultFence(tokens, idx, options, env, self);
+      if (token.map && token.map.length) {
+        result = result.replace('<pre', '<pre data-source-line="' + (token.map[0] + 1) + '"');
+      }
+      return result;
+    };
+
+    // --- Scroll Map (MPE algorithm: anchor-point interpolation) ---
+    var scrollMap = null;
+    var totalLineCount = 0;
+    var previewScrollDelay = 0;
+
     function renderMarkdown(text) {
+      totalLineCount = text.split('\n').length;
+      scrollMap = null;
       document.getElementById('content').innerHTML = md.render(text);
     }
 
     function setTheme(theme) {
       document.getElementById('theme-link').href = theme + '.css';
     }
+
+    // Block-level element check (matching MPE's BlockElements)
+    function isBlockElement(tagName) {
+      return { P:1, H1:1, H2:1, H3:1, H4:1, H5:1, H6:1,
+               OL:1, UL:1, PRE:1, BLOCKQUOTE:1, HR:1,
+               TABLE:1, FIGURE:1, DIV:1 }[tagName] === 1;
+    }
+
+    // Build scroll map: maps each 0-based line index to a pixel offset
+    // Uses offsetTop walking relative to contentEl (MPE approach)
+    function buildScrollMap() {
+      if (scrollMap) return scrollMap;
+
+      var contentEl = document.getElementById('content');
+      if (!contentEl || totalLineCount <= 0) return null;
+
+      var newMap = [];
+      for (var i = 0; i <= totalLineCount; i++) newMap[i] = -1;
+
+      var nonEmptyList = [];
+      var addedLines = {};
+
+      // Anchor: line 0 → top of content element
+      nonEmptyList.push(0);
+      newMap[0] = contentEl.offsetTop || 0;
+      addedLines[0] = true;
+
+      // Walk all data-source-line elements to build anchor points
+      var elements = contentEl.querySelectorAll('[data-source-line]');
+      for (var i = 0; i < elements.length; i++) {
+        var el = elements[i];
+        var t = parseInt(el.getAttribute('data-source-line')) - 1; // convert to 0-based
+        if (isNaN(t) || t < 0 || addedLines[t]) continue;
+
+        // Only block-level elements
+        if (!isBlockElement(el.tagName)) continue;
+
+        addedLines[t] = true;
+
+        // Compute offsetTop relative to contentEl (MPE approach)
+        var offsetTop = 0;
+        var cur = el;
+        while (cur && cur !== contentEl) {
+          offsetTop += cur.offsetTop;
+          cur = cur.offsetParent;
+        }
+
+        // Skip backwards mappings (e.g. footnotes)
+        if (offsetTop > 0 && t >= nonEmptyList[nonEmptyList.length - 1]) {
+          nonEmptyList.push(t);
+          newMap[t] = Math.round(offsetTop);
+        }
+      }
+
+      // Anchor: last line → scrollHeight
+      nonEmptyList.push(totalLineCount);
+      newMap[totalLineCount] = contentEl.scrollHeight;
+
+      // Linear interpolation between anchor points
+      var pos = 0;
+      for (var i = 0; i < totalLineCount; i++) {
+        if (newMap[i] !== -1) { pos++; continue; }
+        var a = nonEmptyList[pos - 1];
+        var b = nonEmptyList[pos];
+        if (a !== undefined && b !== undefined && newMap[a] >= 0 && newMap[b] >= 0) {
+          newMap[i] = Math.round((newMap[b] * (i - a) + newMap[a] * (b - i)) / (b - a));
+        } else {
+          newMap[i] = 0;
+        }
+      }
+
+      scrollMap = newMap;
+      return newMap;
+    }
+
+    // --- Editor → Preview: scroll preview to show source line (golden ratio) ---
+    function scrollToLine(line1) {
+      var line = line1 - 1; // convert to 0-based
+      var map = buildScrollMap();
+      if (!map || line < 0 || line >= map.length) return;
+
+      var offset = map[line] || 0;
+      var viewH = window.innerHeight;
+      // Golden ratio positioning (0.372), matching MPE
+      var scrollTo = Math.max(offset - viewH * 0.372, 0);
+
+      previewScrollDelay = Date.now() + 500;
+      window.scrollTo(0, scrollTo);
+    }
+
+    // --- Preview → Editor: binary search scroll map for source line ---
+    function getSourceLineAtScroll() {
+      var scrollTop = window.scrollY || document.documentElement.scrollTop;
+      if (scrollTop === 0) return 1;
+
+      var map = buildScrollMap();
+      if (!map || map.length < 2) return 1;
+
+      // Use viewport center as reference point (MPE approach)
+      var top = scrollTop + window.innerHeight / 2;
+
+      // Binary search
+      var i = 0, j = map.length - 1, mid = 0, count = 0;
+      while (count < 20) {
+        if (Math.abs(top - map[i]) < 20) { mid = i; break; }
+        if (Math.abs(top - map[j]) < 20) { mid = j; break; }
+        mid = Math.floor((i + j) / 2);
+        if (top > map[mid]) { i = mid; } else { j = mid; }
+        count++;
+      }
+
+      return mid + 1; // return 1-based
+    }
+
+    // --- Scroll event: Preview → Editor sync ---
+    var scrollRafPending = false;
+    window.addEventListener('scroll', function() {
+      if (Date.now() < previewScrollDelay) return;
+      if (scrollRafPending) return;
+      scrollRafPending = true;
+      requestAnimationFrame(function() {
+        scrollRafPending = false;
+        if (Date.now() < previewScrollDelay) return;
+        var line = getSourceLineAtScroll();
+        console.log('MDKIT_SYNC:scroll:' + line);
+      });
+    });
+
+    // --- Invalidate scroll map on resize ---
+    window.addEventListener('resize', function() {
+      scrollMap = null;
+    });
   </script>
 </body>
 </html>

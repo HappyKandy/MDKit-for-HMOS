@@ -1,6 +1,20 @@
 {
   "app": {
-    "signingConfigs": [],
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\ASUS\\.ohos\\config\\default_MDKit_42sCMDQVuzlvwErWP3W5DZEyjprr_D3BDsBjFRcQqLA=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001A4008FA2D3D7B2CDA87D241AA240598F8DBAE022F6E69EEB192EB7690E45A0EA9E05AE692C7F6",
+          "profile": "C:\\Users\\ASUS\\.ohos\\config\\default_MDKit_42sCMDQVuzlvwErWP3W5DZEyjprr_D3BDsBjFRcQqLA=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\ASUS\\.ohos\\config\\default_MDKit_42sCMDQVuzlvwErWP3W5DZEyjprr_D3BDsBjFRcQqLA=.p12",
+          "storePassword": "0000001AE1E852D12503256FB0B7D7F744A7A8E89CAC7B9934BF216CFDCF45BAE57F6B1AAB6BFC78AB31"
+        }
+      }
+    ],
     "products": [
       {
         "name": "default",

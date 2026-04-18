@@ -1,7 +1,33 @@
 {
   "permissions": {
     "allow": [
-      "WebSearch"
+      "WebSearch",
+      "Bash(curl -sL https://api.github.com/repos/shd101wyy/mume/contents/src)",
+      "Bash(python3 -c \"import sys,json; [print\\(x[''''name'''']\\) for x in json.load\\(sys.stdin\\)]\")",
+      "Bash(curl -sL https://api.github.com/repos/shd101wyy/mume/contents/src/webview)",
+      "Bash(curl -sL https://api.github.com/repos/shd101wyy/mume/contents/src/webview/lib)",
+      "Bash(curl -sL https://api.github.com/repos/shd101wyy/mume/contents/src/webview/containers)",
+      "Bash(curl:*)",
+      "Bash(\"D:/Program Files/Huawei/DevEco Studio/tools/node/node.exe\" \"D:/Program Files/Huawei/DevEco Studio/tools/hvigor/bin/hvigorw.js\" --mode module -p module=entry@default -p product=default -p requiredDeviceType=tablet assembleHap --parallel --incremental --daemon)",
+      "Bash(find D:/vscode-markdown-preview-enhanced-develop -path */node_modules/crossnote -type d)",
+      "Read(//d//**)",
+      "Bash(python3 -c \"import sys,json; data=json.load\\(sys.stdin\\); [print\\(x[''''path'''']\\) for x in data.get\\(''''tree'''',[]\\)]\")",
+      "Bash(python3 -c \"import sys,json; data=json.load\\(sys.stdin\\); [print\\(x[''''path'''']\\) for x in data.get\\(''''tree'''',[]\\) if x[''''path''''].startswith\\(''''src/''''\\)]\")",
+      "Bash(find D:/vscode-markdown-preview-enhanced-develop -path */node_modules/crossnote* -type f)",
+      "Bash(find C:/Users/ASUS/.vscode/extensions/shd101wyy.markdown-preview-enhanced-0.8.22/crossnote -type f -name *.js)",
+      "Bash(find C:/Users/ASUS -maxdepth 6 -path */crossnote/src/preview.ts -type f)",
+      "Bash(python -c \"import sys,json; data=json.load\\(sys.stdin\\); [print\\(x[''''path'''']\\) for x in data.get\\(''''tree'''',[]\\) if ''''preview'''' in x[''''path''''].lower\\(\\)]\")",
+      "Bash(python -c \"import sys,json; data=json.load\\(sys.stdin\\); [print\\(x[''''name'''']\\) for x in data]\")",
+      "Bash(python -c \"import sys,json; data=json.load\\(sys.stdin\\); print\\(data.get\\(''''repository'''',{}\\).get\\(''''url'''',''''N/A''''\\)\\)\")",
+      "Bash(python3 -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(''''repo:'''', d.get\\(''''repository'''',{}\\)\\); print\\(''''latest:'''', d.get\\(''''dist-tags'''',{}\\)\\)\")",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(''''repo:'''', d.get\\(''''repository'''',{}\\)\\); print\\(''''latest:'''', d.get\\(''''dist-tags'''',{}\\)\\)\")",
+      "Bash(python -c \"import sys,json; d=json.load\\(sys.stdin\\); print\\(''''default_branch:'''', d.get\\(''''default_branch'''',''''N/A''''\\)\\)\")",
+      "Bash(for f:*)",
+      "Bash(do echo:*)",
+      "Read(//d/Users/ASUS/MDKit/**)",
+      "Bash(done)",
+      "Bash(cp /tmp/Harmony-Development-Assistant-Skill/skills/harmony-dev/SKILL.md \"D:/Users/ASUS/MDKit/.claude/skills/harmony-dev/\")",
+      "Bash(cp /tmp/Harmony-Development-Assistant-Skill/skills/harmony-dev/references/*.md \"D:/Users/ASUS/MDKit/.claude/skills/harmony-dev/references/\")"
     ]
   }
 }

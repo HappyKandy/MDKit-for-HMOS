@@ -2,8 +2,8 @@ body {
   font-family: -apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
   font-size: 16px;
   line-height: 1.6;
-  color: #e6edf3;
-  background: #0d1117;
+  color: #CCCCCC;
+  background: #1e1e1e;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -11,46 +11,46 @@ h1, h2, h3, h4, h5, h6 {
   margin-bottom: 0.6em;
   font-weight: 600;
   line-height: 1.25;
-  color: #f0f6fc;
+  color: #E0E0E0;
 }
-h1 { font-size: 2em; border-bottom: 1px solid #21262d; padding-bottom: 0.3em; }
-h2 { font-size: 1.5em; border-bottom: 1px solid #21262d; padding-bottom: 0.3em; }
+h1 { font-size: 2em; border-bottom: 1px solid #3c3c3c; padding-bottom: 0.3em; }
+h2 { font-size: 1.5em; border-bottom: 1px solid #3c3c3c; padding-bottom: 0.3em; }
 
 p { margin: 0 0 1em; }
 
-a { color: #58a6ff; text-decoration: none; }
+a { color: #007acc; text-decoration: none; }
 a:hover { text-decoration: underline; }
 
 code {
-  background: #161b22;
+  background: #2D2D2D;
   padding: 0.2em 0.4em;
   border-radius: 3px;
   font-size: 85%;
   font-family: 'Menlo', 'Consolas', 'Courier New', monospace;
-  color: #e6edf3;
+  color: #CCCCCC;
 }
 
 pre {
-  background: #161b22;
+  background: #2D2D2D;
   padding: 16px;
-  border-radius: 6px;
+  border-radius: 3px;
   overflow-x: auto;
-  border: 1px solid #30363d;
+  border: 1px solid #3c3c3c;
 }
-pre code { background: none; padding: 0; font-size: 100%; color: #e6edf3; }
+pre code { background: none; padding: 0; font-size: 100%; color: #CCCCCC; }
 
 blockquote {
-  border-left: 4px solid #3b434b;
+  border-left: 4px solid #3c3c3c;
   margin: 0 0 1em;
   padding: 0 1em;
-  color: #8b949e;
+  color: #858585;
 }
 
 ul, ol { padding-left: 2em; margin: 0 0 1em; }
 
-hr { border: 0; border-top: 1px solid #21262d; margin: 1.5em 0; }
+hr { border: 0; border-top: 1px solid #3c3c3c; margin: 1.5em 0; }
 
-th { background: #161b22; font-weight: 600; }
-th, td { border-color: #30363d; }
+th { background: #2D2D2D; font-weight: 600; }
+th, td { border: 1px solid #3c3c3c; padding: 8px 12px; text-align: left; }
 
 img { max-width: 100%; box-sizing: content-box; }
