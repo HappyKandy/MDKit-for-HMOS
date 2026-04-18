@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="codemirror.min.css">
+  <link rel="stylesheet" href="workspace.css">
+  <script src="codemirror.min.js"></script>
+  <script src="codemirror-xml.min.js"></script>
+  <script src="codemirror-javascript.min.js"></script>
+  <script src="codemirror-css.min.js"></script>
+  <script src="codemirror-htmlmixed.min.js"></script>
+  <script src="codemirror-clike.min.js"></script>
+  <script src="codemirror-python.min.js"></script>
+  <script src="codemirror-shell.min.js"></script>
+  <script src="codemirror-yaml.min.js"></script>
+  <script src="codemirror-go.min.js"></script>
+  <script src="codemirror-rust.min.js"></script>
+  <script src="codemirror-sql.min.js"></script>
+  <script src="codemirror-toml.min.js"></script>
+  <script src="codemirror-diff.min.js"></script>
+  <script src="codemirror-lua.min.js"></script>
+  <script src="codemirror-powershell.min.js"></script>
+  <script src="codemirror-php.min.js"></script>
+  <script src="codemirror-ruby.min.js"></script>
+  <script src="codemirror-dockerfile.min.js"></script>
+  <script src="codemirror-nginx.min.js"></script>
+  <script src="codemirror-properties.min.js"></script>
+  <script src="codemirror-protobuf.min.js"></script>
+  <script src="codemirror-dart.min.js"></script>
+  <script src="codemirror-swift.min.js"></script>
+  <script src="codemirror-vue.min.js"></script>
+  <script src="codemirror-sass.min.js"></script>
+  <script src="codemirror-meta.min.js"></script>
+  <script src="codemirror-markdown.min.js"></script>
+  <script src="markdown-it.min.js"></script>
+  <script src="highlight.min.js"></script>
+  <script src="workspace-markdown.js"></script>
+</head>
+<body data-color-mode="dark">
+  <div id="workspace" class="workspace">
+    <div id="workspace-body" class="workspace-body">
+      <div id="explorer-pane" class="pane pane-explorer">
+        <div class="explorer-header">
+          <div id="explorer-title" class="explorer-title">EXPLORER</div>
+          <button id="explorer-toggle" class="explorer-toggle" type="button" aria-label="Toggle explorer">×</button>
+        </div>
+        <div id="explorer-scroll" class="explorer-scroll">
+          <div id="explorer-tree" class="explorer-tree"></div>
+        </div>
+      </div>
+      <div id="explorer-divider" class="divider divider-explorer" role="separator" aria-orientation="vertical">
+        <div class="divider-line"></div>
+      </div>
+      <div id="main-pane" class="main-pane">
+        <div id="workspace-header" class="workspace-header">
+          <div id="tabs-scroll" class="tabs-scroll">
+            <div id="tabs-strip" class="tabs-strip"></div>
+          </div>
+          <button id="preview-toggle" class="preview-toggle" type="button" aria-label="Toggle preview">
+            <span id="preview-toggle-icon">&lt;</span>
+          </button>
+        </div>
+        <div id="main-editor-body" class="main-editor-body">
+          <div id="editor-pane" class="pane pane-editor">
+            <textarea id="editor"></textarea>
+          </div>
+          <div id="divider" class="divider" role="separator" aria-orientation="vertical">
+            <div class="divider-line"></div>
+          </div>
+          <div id="preview-pane" class="pane pane-preview">
+            <div id="preview-scroll" class="preview-scroll">
+              <div id="preview-content" class="preview-content"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="workspace.js"></script>
+</body>
+</html>
