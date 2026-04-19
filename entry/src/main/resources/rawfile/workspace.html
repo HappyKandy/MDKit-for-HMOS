@@ -3,39 +3,47 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <link rel="stylesheet" href="codemirror.min.css">
-  <link rel="stylesheet" href="workspace.css">
-  <script src="codemirror.min.js"></script>
-  <script src="codemirror-xml.min.js"></script>
-  <script src="codemirror-javascript.min.js"></script>
-  <script src="codemirror-css.min.js"></script>
-  <script src="codemirror-htmlmixed.min.js"></script>
-  <script src="codemirror-clike.min.js"></script>
-  <script src="codemirror-python.min.js"></script>
-  <script src="codemirror-shell.min.js"></script>
-  <script src="codemirror-yaml.min.js"></script>
-  <script src="codemirror-go.min.js"></script>
-  <script src="codemirror-rust.min.js"></script>
-  <script src="codemirror-sql.min.js"></script>
-  <script src="codemirror-toml.min.js"></script>
-  <script src="codemirror-diff.min.js"></script>
-  <script src="codemirror-lua.min.js"></script>
-  <script src="codemirror-powershell.min.js"></script>
-  <script src="codemirror-php.min.js"></script>
-  <script src="codemirror-ruby.min.js"></script>
-  <script src="codemirror-dockerfile.min.js"></script>
-  <script src="codemirror-nginx.min.js"></script>
-  <script src="codemirror-properties.min.js"></script>
-  <script src="codemirror-protobuf.min.js"></script>
-  <script src="codemirror-dart.min.js"></script>
-  <script src="codemirror-swift.min.js"></script>
-  <script src="codemirror-vue.min.js"></script>
-  <script src="codemirror-sass.min.js"></script>
-  <script src="codemirror-meta.min.js"></script>
-  <script src="codemirror-markdown.min.js"></script>
-  <script src="markdown-it.min.js"></script>
-  <script src="highlight.min.js"></script>
-  <script src="workspace-markdown.js"></script>
+  <link rel="stylesheet" href="vendor/codemirror/codemirror.min.css">
+  <link rel="stylesheet" href="workspace/workspace.css">
+  <script src="vendor/codemirror/codemirror.min.js"></script>
+  <script src="vendor/codemirror/codemirror-xml.min.js"></script>
+  <script src="vendor/codemirror/codemirror-javascript.min.js"></script>
+  <script src="vendor/codemirror/codemirror-css.min.js"></script>
+  <script src="vendor/codemirror/codemirror-htmlmixed.min.js"></script>
+  <script src="vendor/codemirror/codemirror-clike.min.js"></script>
+  <script src="vendor/codemirror/codemirror-python.min.js"></script>
+  <script src="vendor/codemirror/codemirror-shell.min.js"></script>
+  <script src="vendor/codemirror/codemirror-yaml.min.js"></script>
+  <script src="vendor/codemirror/codemirror-go.min.js"></script>
+  <script src="vendor/codemirror/codemirror-rust.min.js"></script>
+  <script src="vendor/codemirror/codemirror-sql.min.js"></script>
+  <script src="vendor/codemirror/codemirror-toml.min.js"></script>
+  <script src="vendor/codemirror/codemirror-diff.min.js"></script>
+  <script src="vendor/codemirror/codemirror-lua.min.js"></script>
+  <script src="vendor/codemirror/codemirror-powershell.min.js"></script>
+  <script src="vendor/codemirror/codemirror-php.min.js"></script>
+  <script src="vendor/codemirror/codemirror-ruby.min.js"></script>
+  <script src="vendor/codemirror/codemirror-dockerfile.min.js"></script>
+  <script src="vendor/codemirror/codemirror-nginx.min.js"></script>
+  <script src="vendor/codemirror/codemirror-properties.min.js"></script>
+  <script src="vendor/codemirror/codemirror-protobuf.min.js"></script>
+  <script src="vendor/codemirror/codemirror-dart.min.js"></script>
+  <script src="vendor/codemirror/codemirror-swift.min.js"></script>
+  <script src="vendor/codemirror/codemirror-vue.min.js"></script>
+  <script src="vendor/codemirror/codemirror-sass.min.js"></script>
+  <script src="vendor/codemirror/codemirror-meta.min.js"></script>
+  <script src="vendor/codemirror/codemirror-markdown.min.js"></script>
+  <script src="vendor/markdown/markdown-it.min.js"></script>
+  <script src="vendor/markdown/highlight.min.js"></script>
+  <script src="workspace/workspace-markdown.js"></script>
+  <script src="workspace/workspace-utils.js"></script>
+  <script src="workspace/workspace-explorer.js"></script>
+  <script src="workspace/workspace-tabs.js"></script>
+  <script src="workspace/workspace-preview.js"></script>
+  <script src="workspace/workspace-editor.js"></script>
+  <script src="workspace/workspace-bridge.js"></script>
+  <script src="workspace/workspace-layout.js"></script>
+  <script src="workspace/workspace-theme.js"></script>
 </head>
 <body data-color-mode="dark">
   <div id="workspace" class="workspace">
@@ -43,7 +51,7 @@
       <div id="explorer-pane" class="pane pane-explorer">
         <div class="explorer-header">
           <div id="explorer-title" class="explorer-title">EXPLORER</div>
-          <button id="explorer-toggle" class="explorer-toggle" type="button" aria-label="Toggle explorer">×</button>
+          <button id="explorer-toggle" class="explorer-toggle" type="button" aria-label="Toggle explorer">&times;</button>
         </div>
         <div id="explorer-scroll" class="explorer-scroll">
           <div id="explorer-tree" class="explorer-tree"></div>
@@ -77,6 +85,6 @@
       </div>
     </div>
   </div>
-  <script src="workspace.js"></script>
+  <script src="workspace/workspace.js"></script>
 </body>
 </html>
