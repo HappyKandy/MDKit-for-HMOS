@@ -24,6 +24,7 @@
   }
 
   function createWorkspaceMarkdown() {
+    var math = window.createWorkspaceMath ? window.createWorkspaceMath() : null;
     var md = window.markdownit({
       html: true,
       linkify: true,
@@ -40,6 +41,10 @@
         return '<pre class="hljs"><code>' + md.utils.escapeHtml(str) + '</code></pre>';
       }
     });
+
+    if (math && typeof math.applyToMarkdownIt === 'function') {
+      math.applyToMarkdownIt(md);
+    }
 
     var blockRules = ['paragraph_open', 'heading_open', 'blockquote_open',
       'bullet_list_open', 'ordered_list_open', 'table_open'];

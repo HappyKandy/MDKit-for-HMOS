@@ -16,11 +16,38 @@
     var previewScrollRafPending = false;
     var pendingPreviewScrollTop = -1;
     var previewScrollAnimationRaf = 0;
+    var renderVersion = 0;
+
+    function schedulePostRenderSync(version) {
+      requestAnimationFrame(function() {
+        if (version !== renderVersion) {
+          return;
+        }
+        invalidateScrollMap();
+        if (previewScrollEl.scrollTop > 6 || editor.getScrollInfo().top > 6) {
+          syncAfterLayoutChange();
+        }
+      });
+
+      if (document.fonts && typeof document.fonts.ready === 'object' && typeof document.fonts.ready.then === 'function') {
+        document.fonts.ready.then(function() {
+          if (version !== renderVersion) {
+            return;
+          }
+          invalidateScrollMap();
+          if (previewScrollEl.scrollTop > 6 || editor.getScrollInfo().top > 6) {
+            syncAfterLayoutChange();
+          }
+        });
+      }
+    }
 
     function renderPreview(text) {
+      renderVersion++;
       totalLineCount = text.split('\n').length;
       scrollMap = null;
       previewContentEl.innerHTML = md.render(text);
+      schedulePostRenderSync(renderVersion);
     }
 
     function resetToTop() {

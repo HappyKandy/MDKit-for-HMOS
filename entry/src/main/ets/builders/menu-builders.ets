@@ -63,7 +63,8 @@ export function FileMenuBuilder(
   onOpenFile: () => void,
   onOpenFolder: () => void,
   onSave: () => void,
-  onSaveAs: () => void
+  onSaveAs: () => void,
+  onExportPdf: () => void
 ) {
   Column() {
     MenuItemBuilder('New File', 'Ctrl+N', 'file_new', hoveredItem, colors, onHoverChange, onNewFile)
@@ -74,6 +75,10 @@ export function FileMenuBuilder(
 
     MenuItemBuilder('Save', 'Ctrl+S', 'file_save', hoveredItem, colors, onHoverChange, onSave)
     MenuItemBuilder('Save As...', 'Ctrl+Shift+S', 'file_saveas', hoveredItem, colors, onHoverChange, onSaveAs)
+
+    Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
+
+    MenuTextItemBuilder('Export PDF...', 'file_export_pdf', hoveredItem, colors, onHoverChange, onExportPdf)
   }
   .width(240)
   .padding({ top: 4, bottom: 4 })

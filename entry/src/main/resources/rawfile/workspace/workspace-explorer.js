@@ -100,12 +100,12 @@
       explorerDragging = false;
       if (!explorerVisible) {
         emit('tree-visibility:hide');
-      } else {
-        emit('tree-visibility:show');
-        if (Math.abs(explorerWidth - explorerLastEmitWidth) >= 1) {
-          explorerLastEmitWidth = explorerWidth;
-          emit('tree-width:' + explorerWidth.toFixed(0));
-        }
+        onLayoutChange();
+        return;
+      }
+      if (Math.abs(explorerWidth - explorerLastEmitWidth) >= 1) {
+        explorerLastEmitWidth = explorerWidth;
+        emit('tree-width:' + explorerWidth.toFixed(0));
       }
       onLayoutChange();
     }

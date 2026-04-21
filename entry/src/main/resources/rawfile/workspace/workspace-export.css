@@ -1,0 +1,273 @@
+body.pdf-exporting {
+  background: #ffffff;
+}
+
+.pdf-export-root {
+  display: none;
+}
+
+.pdf-export-document {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 0;
+  color: #1f2328;
+  background: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 14px;
+  line-height: 1.62;
+}
+
+.pdf-export-document h1,
+.pdf-export-document h2,
+.pdf-export-document h3,
+.pdf-export-document h4,
+.pdf-export-document h5,
+.pdf-export-document h6 {
+  color: #111827;
+  page-break-after: avoid;
+}
+
+.pdf-export-document pre,
+.pdf-export-document blockquote,
+.pdf-export-document table,
+.pdf-export-document .math-block {
+  page-break-inside: avoid;
+}
+
+.pdf-export-document pre {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #f6f8fa;
+  border: 1px solid #d8dee4;
+}
+
+.pdf-export-document code {
+  color: #24292f;
+}
+
+.pdf-export-document table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.pdf-export-document th,
+.pdf-export-document td {
+  border: 1px solid #d0d7de;
+  padding: 6px 8px;
+}
+
+.pdf-export-document blockquote {
+  color: #57606a;
+  border-left-color: #d0d7de;
+}
+
+.pdf-export-document a {
+  color: #0969da;
+  text-decoration: underline;
+}
+
+.pdf-export-document .katex {
+  color: #1f2328;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content {
+  color: #333333;
+  background: #ffffff;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content h1,
+body[data-color-mode] .pdf-export-document.preview-content h2,
+body[data-color-mode] .pdf-export-document.preview-content h3,
+body[data-color-mode] .pdf-export-document.preview-content h4,
+body[data-color-mode] .pdf-export-document.preview-content h5,
+body[data-color-mode] .pdf-export-document.preview-content h6 {
+  color: #111827;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content h1,
+body[data-color-mode] .pdf-export-document.preview-content h2 {
+  border-bottom-color: #d4d4d4;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content a {
+  color: #0969da;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content code {
+  color: #333333;
+  background: #f3f3f3;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content pre {
+  color: #24292f;
+  background: #f6f8fa;
+  border-color: #d8dee4;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content pre code {
+  color: inherit;
+  background: transparent;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content blockquote {
+  color: #57606a;
+  border-left-color: #d0d7de;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content th {
+  background: #f3f3f3;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content th,
+body[data-color-mode] .pdf-export-document.preview-content td {
+  border-color: #d0d7de;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .katex {
+  color: #202020;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .math-error {
+  color: #a1260d;
+  background: rgba(208, 76, 35, 0.08);
+  border-color: rgba(208, 76, 35, 0.18);
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .math-error-source {
+  color: #7a210f;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content pre code.hljs,
+body[data-color-mode] .pdf-export-document.preview-content code.hljs {
+  padding: 0;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs {
+  color: #24292e;
+  background: #ffffff;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-doctag,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-keyword,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-meta .hljs-keyword,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-template-tag,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-template-variable,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-type,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-variable.language_ {
+  color: #d73a49;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-title,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-title.class_,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-title.class_.inherited__,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-title.function_ {
+  color: #6f42c1;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-attr,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-attribute,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-literal,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-meta,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-number,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-operator,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-selector-attr,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-selector-class,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-selector-id,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-variable {
+  color: #005cc5;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-meta .hljs-string,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-regexp,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-string {
+  color: #032f62;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-built_in,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-symbol {
+  color: #e36209;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-code,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-comment,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-formula {
+  color: #6a737d;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-name,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-quote,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-selector-pseudo,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-selector-tag {
+  color: #22863a;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-subst,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-emphasis,
+body[data-color-mode] .pdf-export-document.preview-content .hljs-strong {
+  color: #24292e;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-section {
+  color: #005cc5;
+  font-weight: 700;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-bullet {
+  color: #735c0f;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-emphasis {
+  font-style: italic;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-strong {
+  font-weight: 700;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-addition {
+  color: #22863a;
+  background-color: #f0fff4;
+}
+
+body[data-color-mode] .pdf-export-document.preview-content .hljs-deletion {
+  color: #b31d28;
+  background-color: #ffeef0;
+}
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  html.pdf-exporting,
+  html.pdf-exporting body {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  html.pdf-exporting body > :not(.pdf-export-root) {
+    display: none !important;
+  }
+
+  html.pdf-exporting .pdf-export-root {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #1f2328 !important;
+  }
+
+  html.pdf-exporting .pdf-export-document {
+    width: auto !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+}

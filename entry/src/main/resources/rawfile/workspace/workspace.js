@@ -20,6 +20,7 @@
   var editorModule;
   var editor;
   var preview;
+  var pdfExport;
   var layout;
   var theme;
   var explorer;
@@ -114,6 +115,9 @@
 
   bridge = window.createWorkspaceBridge();
   md = window.createWorkspaceMarkdown();
+  pdfExport = window.createWorkspaceExport({
+    md: md
+  });
 
   editorModule = window.createWorkspaceEditor({
     workspaceEl: workspaceEl,

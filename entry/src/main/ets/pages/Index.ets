@@ -1,7 +1,7 @@
 ﻿import { webview } from '@kit.ArkWeb';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { common } from '@kit.AbilityKit';
-import { DOMAIN, TAG, WELCOME_CONTENT } from '../constants/editor-constants';
+import { DOMAIN, LEGACY_WELCOME_CONTENT, TAG, WELCOME_CONTENT } from '../constants/editor-constants';
 import { dirFromUri, getFileName } from '../helpers/path-helpers';
 import {
   EditorSessionState,
@@ -23,6 +23,9 @@ import {
   pathExists,
   readTextSync
 } from '../services/file-service';
+import {
+  printCurrentWebViewAsPdf
+} from '../services/export-service';
 import {
   createUntitledDocument,
   loadOpenFile,
@@ -174,9 +177,14 @@ struct Index {
       this.filesDir = context.filesDir;
       const welcomePath = this.filesDir + '/welcome.md';
 
-      // Always ensure welcome.md exists
+      // Ensure welcome.md exists, and upgrade only the untouched legacy template.
       if (!pathExists(welcomePath)) {
         createTextFile(welcomePath, WELCOME_CONTENT);
+      } else {
+        const existingContent = readTextSync(welcomePath);
+        if (existingContent === LEGACY_WELCOME_CONTENT) {
+          createTextFile(welcomePath, WELCOME_CONTENT);
+        }
       }
 
       // Open welcome.md
@@ -486,6 +494,20 @@ struct Index {
     }
   }
 
+  private async exportCurrentPdf() {
+    if (this.activeTabIndex < 0 || this.activeTabIndex >= this.openFiles.length || !this.isEditorReady) {
+      return;
+    }
+
+    const activeFile = this.openFiles[this.activeTabIndex];
+    try {
+      const context = getContext(this) as common.UIAbilityContext;
+      await printCurrentWebViewAsPdf(this.editorController, context, activeFile.name, this.currentContent);
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, 'Export PDF failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
   // ---------- new file ----------
 
   private newFile() {
@@ -633,7 +655,8 @@ struct Index {
       () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.openFilePicker(); },
       () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.openFolder(); },
       () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.saveCurrentFile(); },
-      () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.saveAsCurrentFile(); }
+      () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.saveAsCurrentFile(); },
+      () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.exportCurrentPdf(); }
     )
   }
 
