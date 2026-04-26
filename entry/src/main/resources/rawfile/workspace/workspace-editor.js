@@ -15,6 +15,7 @@
     var endSpacerWidget = null;
     var endSpacerHeight = 0;
     var endSpacerLine = -1;
+    var currentFileName = '';
 
     var editor = CodeMirror.fromTextArea(textAreaEl, {
       mode: {
@@ -39,6 +40,121 @@
           return currentHasActiveFile;
         }
       });
+    }
+
+    function resolveEditorMode(fileName) {
+      var lower = String(fileName || '').toLowerCase();
+      if (!lower) {
+        return 'markdown';
+      }
+      if (lower === 'dockerfile') {
+        return 'text/x-dockerfile';
+      }
+      if (lower === '.gitignore' || lower === '.gitattributes' || lower === '.editorconfig' || lower === 'makefile') {
+        return 'text/plain';
+      }
+      if (lower === 'cmakelists.txt') {
+        return 'text/plain';
+      }
+
+      var dotIndex = lower.lastIndexOf('.');
+      var extension = dotIndex >= 0 ? lower.slice(dotIndex + 1) : '';
+      switch (extension) {
+        case 'md':
+        case 'markdown':
+          return 'markdown';
+        case 'txt':
+        case 'log':
+          return 'text/plain';
+        case 'js':
+        case 'jsx':
+          return 'javascript';
+        case 'json':
+          return 'application/json';
+        case 'ts':
+          return 'text/typescript';
+        case 'tsx':
+          return 'text/typescript-jsx';
+        case 'css':
+          return 'css';
+        case 'scss':
+          return 'text/x-scss';
+        case 'sass':
+          return 'text/x-sass';
+        case 'less':
+          return 'text/x-less';
+        case 'html':
+        case 'htm':
+          return 'text/html';
+        case 'xml':
+        case 'svg':
+          return 'application/xml';
+        case 'yml':
+        case 'yaml':
+          return 'yaml';
+        case 'toml':
+          return 'text/x-toml';
+        case 'ini':
+        case 'conf':
+        case 'properties':
+          return 'text/x-properties';
+        case 'c':
+        case 'h':
+          return 'text/x-csrc';
+        case 'cpp':
+        case 'cxx':
+        case 'cc':
+        case 'hpp':
+        case 'hh':
+          return 'text/x-c++src';
+        case 'java':
+          return 'text/x-java';
+        case 'kt':
+        case 'kts':
+          return 'text/x-kotlin';
+        case 'cs':
+          return 'text/x-csharp';
+        case 'go':
+          return 'text/x-go';
+        case 'rs':
+          return 'text/x-rustsrc';
+        case 'py':
+          return 'python';
+        case 'sh':
+        case 'bash':
+        case 'zsh':
+          return 'shell';
+        case 'ps1':
+        case 'psm1':
+        case 'psd1':
+          return 'application/x-powershell';
+        case 'php':
+          return 'application/x-httpd-php';
+        case 'rb':
+          return 'text/x-ruby';
+        case 'sql':
+          return 'text/x-sql';
+        case 'lua':
+          return 'text/x-lua';
+        case 'dart':
+          return 'application/dart';
+        case 'swift':
+          return 'text/x-swift';
+        case 'vue':
+          return 'text/x-vue';
+        case 'proto':
+          return 'text/x-protobuf';
+        case 'diff':
+        case 'patch':
+          return 'text/x-diff';
+        default:
+          return 'text/plain';
+      }
+    }
+
+    function setFileName(fileName) {
+      currentFileName = String(fileName || '');
+      editor.setOption('mode', resolveEditorMode(currentFileName));
     }
 
     function emitContentChange() {
@@ -219,11 +335,19 @@
       getScrollLockUntil: function() {
         return editorScrollLockUntil;
       },
+      focus: function() {
+        if (!currentHasActiveFile) {
+          return;
+        }
+        editor.focus();
+        scheduleCursorComfort();
+      },
       refresh: function() {
         editor.refresh();
         scheduleEndSpacerUpdate();
         scheduleCursorComfort();
       },
+      setFileName: setFileName,
       setContent: setContent,
       setScrollLockUntil: function(value) {
         editorScrollLockUntil = value;

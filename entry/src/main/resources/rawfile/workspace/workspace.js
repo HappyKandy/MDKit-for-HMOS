@@ -7,6 +7,10 @@
   var explorerTitleEl = document.getElementById('explorer-title');
   var explorerToggleEl = document.getElementById('explorer-toggle');
   var explorerTreeEl = document.getElementById('explorer-tree');
+  var explorerSectionsEl = document.getElementById('explorer-sections');
+  var explorerLinkedTreeEl = document.getElementById('explorer-linked-tree');
+  var explorerImportedTreeEl = document.getElementById('explorer-imported-tree');
+  var explorerSectionDividerEl = document.getElementById('explorer-section-divider');
   var explorerDividerEl = document.getElementById('explorer-divider');
   var editorPaneEl = document.getElementById('editor-pane');
   var previewPaneEl = document.getElementById('preview-pane');
@@ -25,6 +29,8 @@
   var theme;
   var explorer;
   var tabs;
+  var search;
+  var shortcuts;
   var utils = window.workspaceUtils;
 
   CodeMirror.defineMIME('js', 'javascript');
@@ -176,6 +182,10 @@
     explorerTitleEl: explorerTitleEl,
     explorerToggleEl: explorerToggleEl,
     explorerTreeEl: explorerTreeEl,
+    explorerSectionsEl: explorerSectionsEl,
+    explorerLinkedTreeEl: explorerLinkedTreeEl,
+    explorerImportedTreeEl: explorerImportedTreeEl,
+    explorerSectionDividerEl: explorerSectionDividerEl,
     explorerDividerEl: explorerDividerEl,
     escapeHtml: md.utils.escapeHtml,
     getFileBadge: utils.getFileBadge,
@@ -190,7 +200,17 @@
     tabsStripEl: tabsStripEl,
     escapeHtml: md.utils.escapeHtml,
     emit: bridge.emit,
+    onActiveFileNameChange: editorModule.setFileName,
     onActiveFileStateChange: applyActiveFileState
+  });
+
+  search = window.createWorkspaceSearch({
+    editor: editor,
+    emit: bridge.emit
+  });
+
+  shortcuts = window.createWorkspaceShortcuts({
+    emit: bridge.emit
   });
 
   bridge.registerHostMethods({
@@ -199,13 +219,16 @@
     setLayout: layout.setLayout,
     setTabs: tabs.setTabs,
     setZoom: theme.setZoom,
-    setExplorer: explorer.setExplorer
+    setEditorPreferences: theme.setEditorPreferences,
+    setExplorer: explorer.setExplorer,
+    runSearchCommand: search.runCommand
   });
 
   theme.setTheme(document.body.dataset.colorMode || 'dark');
   layout.setLayout(50, false);
   tabs.setTabs('[]', -1);
   theme.setZoom(84);
+  theme.setEditorPreferences(14, 22);
   explorer.setExplorer('{"folderName":"EXPLORER","treeVisible":true,"treeWidth":160,"treeNodes":[]}');
   editor.setValue('');
   preview.renderPreview('');

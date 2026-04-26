@@ -4,6 +4,7 @@
     var escapeHtml = options.escapeHtml;
     var emit = options.emit || function() {};
     var onActiveFileStateChange = options.onActiveFileStateChange || function() {};
+    var onActiveFileNameChange = options.onActiveFileNameChange || function() {};
 
     var currentTabs = [];
     var activeTabIndex = -1;
@@ -18,6 +19,8 @@
         var activeClass = i === activeTabIndex ? ' active' : '';
         html += '<div class="workspace-tab' + activeClass + '" data-index="' + i + '">' +
           '<span class="tab-title">' + escapeHtml(tab.name || '') + '</span>' +
+          (tab.originBadge ? '<span class="tab-origin-badge tab-origin-badge-' + escapeHtml(String(tab.originBadge || '').toLowerCase()) + '">' + escapeHtml(tab.originBadge) + '</span>' : '') +
+          (tab.syncMarker === 'stale' ? '<span class="tab-sync-marker" aria-label="Original not updated"></span>' : '') +
           (tab.isModified ? '<span class="tab-dirty"></span>' : '') +
           '<button class="tab-close" type="button" data-close-index="' + i + '" aria-label="Close tab">x</button>' +
           '</div>';
@@ -37,6 +40,9 @@
       }
       activeTabIndex = Number(nextActiveTabIndex);
       onActiveFileStateChange(activeTabIndex >= 0 && activeTabIndex < currentTabs.length);
+      onActiveFileNameChange(activeTabIndex >= 0 && activeTabIndex < currentTabs.length ?
+        (currentTabs[activeTabIndex].name || '') :
+        '');
       renderTabs();
     }
 

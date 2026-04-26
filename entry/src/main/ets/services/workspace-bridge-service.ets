@@ -60,6 +60,18 @@ export function setWorkspaceZoom(
   webController.runJavaScript(`setZoom(${zoomPercent})`);
 }
 
+export function setWorkspaceEditorPreferences(
+  webController: webview.WebviewController,
+  isReady: boolean,
+  fontSize: number,
+  lineHeight: number
+): void {
+  if (!isReady) {
+    return;
+  }
+  webController.runJavaScript(`setEditorPreferences(${fontSize}, ${lineHeight})`);
+}
+
 export function setWorkspaceExplorer(
   webController: webview.WebviewController,
   isReady: boolean,
@@ -70,4 +82,16 @@ export function setWorkspaceExplorer(
   }
   const escaped = escapeJs(explorerJson);
   webController.runJavaScript(`setExplorer(\`${escaped}\`)`);
+}
+
+export function runWorkspaceSearchCommand(
+  webController: webview.WebviewController,
+  isReady: boolean,
+  commandJson: string
+): void {
+  if (!isReady) {
+    return;
+  }
+  const escaped = escapeJs(commandJson);
+  webController.runJavaScript(`runSearchCommand(\`${escaped}\`)`);
 }

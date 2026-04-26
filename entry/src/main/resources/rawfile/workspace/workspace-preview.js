@@ -18,6 +18,20 @@
     var previewScrollAnimationRaf = 0;
     var renderVersion = 0;
 
+    function clampPreviewScrollTop(value) {
+      var maxScrollTop = Math.max(previewScrollEl.scrollHeight - previewScrollEl.clientHeight, 0);
+      return Math.max(0, Math.min(value, maxScrollTop));
+    }
+
+    function cancelPendingPreviewAnimation() {
+      pendingPreviewScrollTop = -1;
+      if (!previewScrollAnimationRaf) {
+        return;
+      }
+      cancelAnimationFrame(previewScrollAnimationRaf);
+      previewScrollAnimationRaf = 0;
+    }
+
     function schedulePostRenderSync(version) {
       requestAnimationFrame(function() {
         if (version !== renderVersion) {
@@ -45,13 +59,14 @@
     function renderPreview(text) {
       renderVersion++;
       totalLineCount = text.split('\n').length;
-      scrollMap = null;
+      cancelPendingPreviewAnimation();
+      invalidateScrollMap();
       previewContentEl.innerHTML = md.render(text);
       schedulePostRenderSync(renderVersion);
     }
 
     function resetToTop() {
-      pendingPreviewScrollTop = -1;
+      cancelPendingPreviewAnimation();
       previewScrollEl.scrollTop = 0;
       lastEditorSyncLine = 1;
       lastPreviewSyncLine = 1;
@@ -164,7 +179,7 @@
         return;
       }
       var offset = getScrollOffsetAtLine(line);
-      var target = Math.max(offset - previewScrollEl.clientHeight * syncAnchorRatio, 0);
+      var target = clampPreviewScrollTop(offset - previewScrollEl.clientHeight * syncAnchorRatio);
       if (Math.abs(target - previewScrollEl.scrollTop) < 1.5) {
         return;
       }
@@ -185,7 +200,12 @@
           pendingPreviewScrollTop = -1;
           return;
         }
-        previewScrollEl.scrollTop = current + delta * 0.65;
+        if (Math.abs(delta) > Math.max(previewScrollEl.clientHeight * 0.72, 220)) {
+          previewScrollEl.scrollTop = pendingPreviewScrollTop;
+          pendingPreviewScrollTop = -1;
+          return;
+        }
+        previewScrollEl.scrollTop = clampPreviewScrollTop(current + delta * 0.65);
         previewScrollAnimationRaf = requestAnimationFrame(applyPreviewScroll);
       });
     }
@@ -284,6 +304,7 @@
       if (Date.now() < previewScrollLockUntil || workspaceEl.classList.contains('preview-collapsed')) {
         return;
       }
+      cancelPendingPreviewAnimation();
       if (previewScrollEl.scrollTop <= 6) {
         setEditorScrollLockUntil(Date.now() + 140);
         editor.scrollTo(null, 0);

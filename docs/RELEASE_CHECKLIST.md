@@ -13,6 +13,8 @@ Use this checklist before pushing or tagging an MVP release.
 
 - Confirm the build ends with `BUILD SUCCESSFUL`.
 - Review warnings and confirm they are known non-blocking warnings.
+- Current project task list does not expose `lint`, `test@entry`, or `ohosTest@entry`; use `hvigorw.bat tasks --no-daemon` to re-check if the build setup changes.
+- Known non-blocking warnings are currently ArkTS exception-handling warnings for low-level file/WebView calls and deprecation warnings for `AlertDialog.show` / `getContext`.
 
 ## Startup And Workspace
 
@@ -20,6 +22,9 @@ Use this checklist before pushing or tagging an MVP release.
 - Workspace loading overlay disappears after the editor is ready.
 - Light theme and dark theme both apply correctly.
 - Zoom changes keep editor and preview readable.
+- Settings panel opens from the activity bar gear icon and closes from its close button.
+- Settings changes for theme, workspace zoom, editor font size, and editor line height apply immediately.
+- Settings changes persist after app restart.
 
 ## File Flow
 
@@ -29,6 +34,8 @@ Use this checklist before pushing or tagging an MVP release.
 - Switch between tabs without losing content.
 - Close an unmodified tab.
 - Close a modified tab and confirm the unsaved-change behavior is acceptable.
+- If saving a modified tab fails or is canceled from Save As, the tab must remain open.
+- Saving shorter content over an existing file must not leave old trailing content.
 
 ## File Explorer
 
@@ -43,6 +50,11 @@ Use this checklist before pushing or tagging an MVP release.
 
 - Basic typing works.
 - Undo and redo still work.
+- Edit menu opens Find / Replace.
+- Find highlights matches and shows the current match count.
+- Previous / next search navigation moves the active match.
+- Replace updates the active match and keeps the document modified state correct.
+- Replace All updates all matches and keeps preview content in sync.
 - Markdown auto-pairing works for brackets, quotes, and selected text wrapping.
 - Auto-pairing behaves correctly in Markdown prose and fenced code blocks.
 - Soft keyboard does not hide the active editing line.
@@ -87,6 +99,7 @@ Use this checklist before pushing or tagging an MVP release.
 - `docs/HVIGOR_BUILD.md` contains the currently working build command.
 - `docs/PDF_EXPORT_PLAN.md` records the accepted PDF export route.
 - `docs/pdf-export-regression.md` remains available for manual export checks.
+- `docs/HARMONYOS_NATIVE_ROADMAP.md` is a deferred platform roadmap, not the active execution queue.
 
 ## Push Readiness
 

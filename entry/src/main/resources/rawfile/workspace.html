@@ -49,6 +49,8 @@
   <script src="workspace/workspace-tabs.js"></script>
   <script src="workspace/workspace-preview.js"></script>
   <script src="workspace/workspace-editor.js"></script>
+  <script src="workspace/workspace-search.js"></script>
+  <script src="workspace/workspace-shortcuts.js"></script>
   <script src="workspace/workspace-bridge.js"></script>
   <script src="workspace/workspace-layout.js"></script>
   <script src="workspace/workspace-theme.js"></script>
@@ -63,6 +65,29 @@
         </div>
         <div id="explorer-scroll" class="explorer-scroll">
           <div id="explorer-tree" class="explorer-tree"></div>
+          <div id="explorer-sections" class="explorer-sections">
+            <div class="explorer-section explorer-section-linked">
+              <div class="explorer-section-header">
+                <span class="explorer-section-icon explorer-section-icon-linked">&#8962;</span>
+                <span class="explorer-section-title">Linked</span>
+              </div>
+              <div class="explorer-section-scroll">
+                <div id="explorer-linked-tree" class="explorer-tree explorer-tree-section"></div>
+              </div>
+            </div>
+            <div id="explorer-section-divider" class="explorer-section-divider" role="separator" aria-orientation="horizontal">
+              <div class="explorer-section-divider-line"></div>
+            </div>
+            <div class="explorer-section explorer-section-imported">
+              <div class="explorer-section-header">
+                <span class="explorer-section-icon explorer-section-icon-imported">&#8681;</span>
+                <span class="explorer-section-title">Imported</span>
+              </div>
+              <div class="explorer-section-scroll">
+                <div id="explorer-imported-tree" class="explorer-tree explorer-tree-section"></div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       <div id="explorer-divider" class="divider divider-explorer" role="separator" aria-orientation="vertical">
@@ -89,6 +114,10 @@
               <div id="preview-content" class="preview-content"></div>
             </div>
           </div>
+        </div>
+        <div id="empty-workspace-state" class="empty-workspace-state">
+          <div class="empty-workspace-title">No file open</div>
+          <div class="empty-workspace-subtitle">Open a file or create a new one</div>
         </div>
       </div>
     </div>

@@ -1,10 +1,7 @@
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { util } from '@kit.ArkTS';
 import { TreeNode } from '../models/editor-models';
-
-function isSupportedTextFile(name: string): boolean {
-  return name.endsWith('.md') || name.endsWith('.txt') || name.endsWith('.markdown');
-}
+import { isSupportedTextFile } from './file-type-service';
 
 export function pathExists(path: string): boolean {
   return fs.accessSync(path);
@@ -25,7 +22,7 @@ export async function readText(path: string): Promise<string> {
 }
 
 export function createTextFile(path: string, content: string): void {
-  const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY);
+  const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.WRITE_ONLY | fs.OpenMode.TRUNC);
   fs.writeSync(file.fd, content);
   fs.closeSync(file);
 }
@@ -37,7 +34,7 @@ export function writeText(path: string, content: string): void {
 }
 
 export function writeTextCreate(path: string, content: string): void {
-  const file = fs.openSync(path, fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE);
+  const file = fs.openSync(path, fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
   fs.writeSync(file.fd, content);
   fs.closeSync(file);
 }

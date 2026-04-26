@@ -1,8 +1,13 @@
+import { ImportedFileLink } from './imported-file-models';
+
 export class OpenFile {
   name: string = '';
   uri: string = '';
   content: string = '';
   isModified: boolean = false;
+  fileOrigin: string = 'workspace';
+  originalSourceUri: string = '';
+  originalSyncState: string = 'synced';
 }
 
 export class TreeNode {
@@ -11,11 +16,14 @@ export class TreeNode {
   isDir: boolean = false;
   depth: number = 0;
   expanded: boolean = false;
+  explorerSection: string = 'linked';
 }
 
 export class WorkspaceTabItem {
   name: string = '';
   isModified: boolean = false;
+  originBadge: string = '';
+  syncMarker: string = '';
 }
 
 export class EditorSessionState {
@@ -41,5 +49,54 @@ export class WorkspaceExplorerState {
   treeVisible: boolean = false;
   treeWidth: number = 160;
   clipboardReady: boolean = false;
+  sectionedLayout: boolean = false;
+  activeFileUri: string = '';
   treeNodes: TreeNode[] = [];
+}
+
+export class RecentFileItem {
+  name: string = '';
+  uri: string = '';
+  lastOpenedAt: number = 0;
+}
+
+export class RecentWorkspaceItem {
+  name: string = '';
+  uri: string = '';
+  lastOpenedAt: number = 0;
+}
+
+export class WorkspacePreferencesState {
+  currentTheme: string = 'dark';
+  treeVisible: boolean = true;
+  treeWidth: number = 160;
+  previewCollapsed: boolean = false;
+  editorWeight: number = 50;
+  workspaceZoom: number = 84;
+  editorFontSize: number = 14;
+  editorLineHeight: number = 22;
+  pdfMarginVertical: number = 26;
+  pdfMarginHorizontal: number = 30;
+  pdfFontSize: number = 14;
+  pdfLineHeight: number = 162;
+  recentFiles: RecentFileItem[] = [];
+  explorerFiles: string[] = [];
+  importedFileLinks: ImportedFileLink[] = [];
+  workspaceRootUri: string = '';
+  workspaceRootName: string = '';
+  recentWorkspaces: RecentWorkspaceItem[] = [];
+  skipFirstLaunchFileModeNotice: boolean = false;
+  skipImportCopyNotice: boolean = false;
+}
+
+export class SearchStatusState {
+  count: number = 0;
+  index: number = -1;
+  query: string = '';
+}
+
+export class SearchCommandState {
+  type: string = '';
+  query: string = '';
+  replaceText: string = '';
 }

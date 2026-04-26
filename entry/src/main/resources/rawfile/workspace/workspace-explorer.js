@@ -9,6 +9,10 @@
     var explorerTitleEl = options.explorerTitleEl;
     var explorerToggleEl = options.explorerToggleEl;
     var explorerTreeEl = options.explorerTreeEl;
+    var explorerSectionsEl = options.explorerSectionsEl;
+    var explorerLinkedTreeEl = options.explorerLinkedTreeEl;
+    var explorerImportedTreeEl = options.explorerImportedTreeEl;
+    var explorerSectionDividerEl = options.explorerSectionDividerEl;
     var explorerDividerEl = options.explorerDividerEl;
     var escapeHtml = options.escapeHtml;
     var getFileBadge = options.getFileBadge;
@@ -21,12 +25,51 @@
     var explorerStoredWidth = 160;
     var explorerNodes = [];
     var explorerFolderName = 'EXPLORER';
+    var explorerSectionedLayout = false;
+    var explorerActiveFileUri = '';
     var explorerDragging = false;
     var explorerStartX = 0;
     var explorerStartWidth = 160;
     var explorerLastEmitWidth = 160;
+    var explorerSectionRatio = 0.5;
+    var explorerSectionDragging = false;
     var treeLongPressTimer = 0;
     var suppressTreeClickUntil = 0;
+
+    function clampSectionRatio(ratio) {
+      return Math.max(0.28, Math.min(0.72, Number(ratio) || 0.5));
+    }
+
+    function renderTreeItems(nodes, sectionName, options) {
+      var html = '';
+      for (var i = 0; i < nodes.length; i++) {
+        var node = nodes[i];
+        if (sectionName && node.explorerSection !== sectionName) {
+          continue;
+        }
+        if (sectionName === 'imported' && node.depth === 0 && node.name === 'Imported') {
+          continue;
+        }
+        var depth = Math.max(0, Number(node.depth || 0));
+        if (sectionName === 'imported') {
+          depth = Math.max(0, depth - 1);
+        }
+        var indent = depth * 16 + 12;
+        var itemClass = 'tree-item' + (node.isDir ? ' tree-item-dir' : '');
+        if (explorerActiveFileUri && node.uri === explorerActiveFileUri) {
+          itemClass += ' tree-item-active';
+        }
+        var chevron = node.isDir ? (node.expanded ? '&#9662;' : '&#9656;') : '';
+        var badgeText = node.isDir ? 'D' : getFileBadge(node.name);
+        var badgeColor = node.isDir ? '#c792ea' : getFileBadgeColor(node.name);
+        html += '<div class="' + itemClass + '" data-index="' + options.index + '" style="padding-left:' + indent + 'px;">' +
+          '<span class="tree-chevron">' + chevron + '</span>' +
+          '<span class="tree-badge" style="background:' + badgeColor + ';">' + badgeText + '</span>' +
+          '<span class="tree-label">' + escapeHtml(node.name || '') + '</span>' +
+          '</div>';
+      }
+      return html;
+    }
 
     function renderExplorer() {
       if (!explorerTreeEl) {
@@ -38,25 +81,54 @@
       if (!explorerVisible) {
         workspaceEl.classList.add('explorer-collapsed');
         explorerTreeEl.innerHTML = '';
+        if (explorerLinkedTreeEl) {
+          explorerLinkedTreeEl.innerHTML = '';
+        }
+        if (explorerImportedTreeEl) {
+          explorerImportedTreeEl.innerHTML = '';
+        }
         return;
       }
       workspaceEl.classList.remove('explorer-collapsed');
+      workspaceEl.classList.toggle('explorer-sectioned', explorerSectionedLayout);
       explorerPaneEl.style.flexBasis = explorerWidth + 'px';
-      var html = '';
-      for (var i = 0; i < explorerNodes.length; i++) {
-        var node = explorerNodes[i];
-        var indent = Math.max(0, Number(node.depth || 0)) * 16 + 12;
-        var itemClass = 'tree-item' + (node.isDir ? ' tree-item-dir' : '');
-        var chevron = node.isDir ? (node.expanded ? '&#9662;' : '&#9656;') : '';
-        var badgeText = node.isDir ? 'D' : getFileBadge(node.name);
-        var badgeColor = node.isDir ? '#c792ea' : getFileBadgeColor(node.name);
-        html += '<div class="' + itemClass + '" data-index="' + i + '" style="padding-left:' + indent + 'px;">' +
-          '<span class="tree-chevron">' + chevron + '</span>' +
-          '<span class="tree-badge" style="background:' + badgeColor + ';">' + badgeText + '</span>' +
-          '<span class="tree-label">' + escapeHtml(node.name || '') + '</span>' +
-          '</div>';
+      if (!explorerSectionedLayout) {
+        var html = '';
+        for (var i = 0; i < explorerNodes.length; i++) {
+          html += renderTreeItems([explorerNodes[i]], '', { index: i });
+        }
+        explorerTreeEl.innerHTML = html;
+        if (explorerSectionsEl) {
+          explorerSectionsEl.style.display = 'none';
+        }
+        return;
       }
-      explorerTreeEl.innerHTML = html;
+      explorerTreeEl.innerHTML = '';
+      if (explorerSectionsEl) {
+        explorerSectionsEl.style.display = 'flex';
+      }
+      var linkedPercent = (clampSectionRatio(explorerSectionRatio) * 100).toFixed(2) + '%';
+      var importedPercent = ((1 - clampSectionRatio(explorerSectionRatio)) * 100).toFixed(2) + '%';
+      var linkedSectionEl = explorerSectionsEl.querySelector('.explorer-section-linked');
+      var importedSectionEl = explorerSectionsEl.querySelector('.explorer-section-imported');
+      if (linkedSectionEl) {
+        linkedSectionEl.style.flex = '0 0 ' + linkedPercent;
+      }
+      if (importedSectionEl) {
+        importedSectionEl.style.flex = '0 0 ' + importedPercent;
+      }
+      var linkedHtml = '';
+      var importedHtml = '';
+      for (var index = 0; index < explorerNodes.length; index++) {
+        var node = explorerNodes[index];
+        if (node.explorerSection === 'imported') {
+          importedHtml += renderTreeItems([node], 'imported', { index: index });
+        } else {
+          linkedHtml += renderTreeItems([node], 'linked', { index: index });
+        }
+      }
+      explorerLinkedTreeEl.innerHTML = linkedHtml || '<div class="explorer-empty">No linked files</div>';
+      explorerImportedTreeEl.innerHTML = importedHtml || '<div class="explorer-empty">No imported files</div>';
     }
 
     function setExplorer(explorerJson) {
@@ -76,6 +148,8 @@
       }
       explorerNodes = Array.isArray(state.treeNodes) ? state.treeNodes : [];
       explorerFolderName = state.folderName || 'EXPLORER';
+      explorerSectionedLayout = state.sectionedLayout === true;
+      explorerActiveFileUri = state.activeFileUri || '';
       renderExplorer();
     }
 
@@ -110,6 +184,10 @@
       onLayoutChange();
     }
 
+    function finishExplorerSectionDrag() {
+      explorerSectionDragging = false;
+    }
+
     function bindEvents() {
       explorerToggleEl.addEventListener('click', function() {
         explorerVisible = !explorerVisible;
@@ -124,7 +202,7 @@
         onLayoutChange();
       });
 
-      explorerTreeEl.addEventListener('click', function(event) {
+      function handleTreeActivate(event) {
         if (Date.now() < suppressTreeClickUntil) {
           return;
         }
@@ -137,9 +215,9 @@
           var node = explorerNodes[index];
           emit((node && node.isDir ? 'tree-toggle:' : 'tree-open:') + index);
         }
-      });
+      }
 
-      explorerTreeEl.addEventListener('contextmenu', function(event) {
+      function handleTreeContext(event) {
         var item = event.target.closest('[data-index]');
         if (!item) {
           return;
@@ -149,9 +227,9 @@
           event.preventDefault();
           emitTreeContext(index, event.clientX, event.clientY);
         }
-      });
+      }
 
-      explorerTreeEl.addEventListener('pointerdown', function(event) {
+      function handleTreePointerDown(event) {
         var item = event.target.closest('[data-index]');
         if (!item) {
           return;
@@ -166,10 +244,49 @@
           suppressTreeClickUntil = Date.now() + 400;
           emitTreeContext(index, event.clientX, event.clientY);
         }, 500);
-      });
-      explorerTreeEl.addEventListener('pointerup', clearTreeLongPress);
-      explorerTreeEl.addEventListener('pointercancel', clearTreeLongPress);
-      explorerTreeEl.addEventListener('pointermove', clearTreeLongPress);
+      }
+
+      function bindTreeEvents(treeEl) {
+        if (!treeEl) {
+          return;
+        }
+        treeEl.addEventListener('click', handleTreeActivate);
+        treeEl.addEventListener('contextmenu', handleTreeContext);
+        treeEl.addEventListener('pointerdown', handleTreePointerDown);
+        treeEl.addEventListener('pointerup', clearTreeLongPress);
+        treeEl.addEventListener('pointercancel', clearTreeLongPress);
+        treeEl.addEventListener('pointermove', clearTreeLongPress);
+      }
+
+      bindTreeEvents(explorerTreeEl);
+      bindTreeEvents(explorerLinkedTreeEl);
+      bindTreeEvents(explorerImportedTreeEl);
+
+      if (explorerSectionDividerEl) {
+        explorerSectionDividerEl.addEventListener('pointerdown', function(event) {
+          if (!explorerVisible || !explorerSectionedLayout || !explorerSectionsEl) {
+            return;
+          }
+          explorerSectionDragging = true;
+          explorerSectionDividerEl.setPointerCapture(event.pointerId);
+          event.preventDefault();
+        });
+
+        explorerSectionDividerEl.addEventListener('pointermove', function(event) {
+          if (!explorerSectionDragging || !explorerSectionedLayout || !explorerSectionsEl) {
+            return;
+          }
+          var rect = explorerSectionsEl.getBoundingClientRect();
+          if (!rect || rect.height <= 0) {
+            return;
+          }
+          explorerSectionRatio = clampSectionRatio((event.clientY - rect.top) / rect.height);
+          renderExplorer();
+        });
+
+        explorerSectionDividerEl.addEventListener('pointerup', finishExplorerSectionDrag);
+        explorerSectionDividerEl.addEventListener('pointercancel', finishExplorerSectionDrag);
+      }
 
       explorerDividerEl.addEventListener('pointerdown', function(event) {
         if (!explorerVisible) {

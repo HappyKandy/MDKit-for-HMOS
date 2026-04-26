@@ -20,7 +20,9 @@
       window.setLayout = methods.setLayout;
       window.setTabs = methods.setTabs;
       window.setZoom = methods.setZoom;
+      window.setEditorPreferences = methods.setEditorPreferences;
       window.setExplorer = methods.setExplorer;
+      window.runSearchCommand = methods.runSearchCommand;
     }
 
     return {

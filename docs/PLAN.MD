@@ -39,19 +39,24 @@ Rules:
 
 ## Product Direction
 
-The product direction after the current MVP is:
+The product direction after the current MVP is to deepen the editor as a daily-use Markdown workspace before expanding into more HarmonyOS-specific platform ideas.
 
-1. Strengthen Markdown capability
-2. Improve output capability
-3. Improve workspace experience
-4. Improve customization capability
+Confirmed priority order:
 
-This maps to the confirmed roadmap:
+1. Release hardening
+2. Settings page and editor baseline preferences
+3. Search and replace
+4. Markdown TOC and Mermaid
+5. PDF export style presets
 
-1. LaTeX math rendering: baseline complete
-2. PDF export: baseline complete
-3. UI and behavior refinement toward a more VS Code-like experience: active next direction
-4. More custom styles and theme customization capabilities: later direction
+Broader feature areas:
+
+1. VS Code-like editing experience
+2. Markdown capability enhancement
+3. Export capability enhancement
+4. Productization experience
+
+HarmonyOS-native opportunities are tracked separately in `docs/HARMONYOS_NATIVE_ROADMAP.md`. That document is a deferred platform roadmap for later work; do not execute HarmonyOS-specific roadmap items until the core editor/product roadmap above has moved further.
 
 ## Detailed Roadmap
 
@@ -134,6 +139,12 @@ Primary goal:
 
 Improvement areas:
 
+- Search and replace
+- Command palette
+- Keyboard shortcuts
+- Recent files
+- File tree rename/delete/create polish
+- Better unsaved-tab close confirmation
 - Layout polish
 - Interaction polish
 - Visual consistency
@@ -184,6 +195,9 @@ Primary goal:
 
 Feature scope:
 
+- Settings page
+- Theme setting
+- Editor font, font size, and line height settings
 - More built-in style options
 - Better preview style customization
 - Theme extension capability
@@ -245,7 +259,7 @@ Do not include:
 
 ### Milestone C: Workspace Polish
 
-Status: active next milestone.
+Status: active direction after release hardening and settings baseline.
 
 Deliverables:
 
@@ -269,6 +283,78 @@ Deliverables:
 Do not include:
 
 - Rewriting the core app around customization
+
+### Milestone E: Post-MVP Product Roadmap
+
+Status: active planning sequence.
+
+#### 1. Release Hardening
+
+Goal:
+
+- Make the MVP reliable enough to publish and use daily.
+
+Deliverables:
+
+- Complete release checklist pass
+- Regression check for editing, preview, tabs, file tree, save/open, PDF export
+- Improve obvious error messages
+- Confirm preferences and recent files do not regress startup
+
+#### 2. Settings Page And Editor Baseline Preferences
+
+Goal:
+
+- Move user-facing preferences out of scattered controls into a stable product surface.
+
+Deliverables:
+
+- Settings entry point: baseline complete
+- Theme preference: baseline complete
+- Editor font size / line height / workspace zoom preference: baseline complete
+- Auto-save toggle placeholder or baseline implementation
+- Persist settings through the existing preferences service
+
+#### 3. Search And Replace
+
+Goal:
+
+- Add the most important editor workflow still missing from the MVP.
+
+Deliverables:
+
+- Find current document: baseline complete
+- Next / previous match: baseline complete
+- Replace one: baseline complete
+- Replace all: baseline complete
+- Match count and empty-result state: baseline complete
+- Keyboard shortcut integration where feasible
+
+#### 4. Markdown TOC And Mermaid
+
+Goal:
+
+- Improve Markdown authoring and preview power without changing the core editor model.
+
+Deliverables:
+
+- Generate or display document table of contents from headings
+- Mermaid diagram rendering in preview
+- PDF export compatibility check for TOC and Mermaid
+
+#### 5. PDF Export Style Presets
+
+Goal:
+
+- Build on the stable system PDF route with user-selectable output styles.
+
+Deliverables:
+
+- PDF style preset model
+- Presets such as notes, article, compact, and report
+- Export theme choice
+- Page margin, font size, and line height settings
+- Future template direction for papers, notes, and reports
 
 ## Priority Rules
 

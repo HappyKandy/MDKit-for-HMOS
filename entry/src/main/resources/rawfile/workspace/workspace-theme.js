@@ -15,9 +15,18 @@
       onZoomChange(nextZoom);
     }
 
+    function setEditorPreferences(fontSize, lineHeight) {
+      var nextFontSize = Math.max(11, Math.min(24, Number(fontSize) || 14));
+      var nextLineHeight = Math.max(16, Math.min(36, Number(lineHeight) || 22));
+      document.body.style.setProperty('--workspace-editor-font-size-base', nextFontSize + 'px');
+      document.body.style.setProperty('--workspace-editor-line-height-base', nextLineHeight + 'px');
+      onZoomChange();
+    }
+
     return {
       setTheme: setTheme,
-      setZoom: setZoom
+      setZoom: setZoom,
+      setEditorPreferences: setEditorPreferences
     };
   }
 
