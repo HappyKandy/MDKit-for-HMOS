@@ -16,6 +16,7 @@
     var endSpacerHeight = 0;
     var endSpacerLine = -1;
     var currentFileName = '';
+    var currentLanguageId = 'markdown';
 
     var editor = CodeMirror.fromTextArea(textAreaEl, {
       mode: {
@@ -152,9 +153,33 @@
       }
     }
 
+    function resolveLanguageId(mode) {
+      if (!mode) {
+        return 'markdown';
+      }
+      if (typeof mode === 'string') {
+        return mode;
+      }
+      if (typeof mode.name === 'string' && mode.name) {
+        return mode.name;
+      }
+      return 'text/plain';
+    }
+
+    function resolveDocumentKind(languageId) {
+      if (languageId === 'markdown') {
+        return 'markdown';
+      }
+      if (languageId === 'text/plain') {
+        return 'text';
+      }
+      return 'code';
+    }
+
     function setFileName(fileName) {
       currentFileName = String(fileName || '');
-      editor.setOption('mode', resolveEditorMode(currentFileName));
+      currentLanguageId = resolveEditorMode(currentFileName);
+      editor.setOption('mode', currentLanguageId);
     }
 
     function emitContentChange() {
@@ -283,6 +308,71 @@
       suppressChange = false;
     }
 
+    function getSelectionContext() {
+      var selectionText = currentHasActiveFile ? editor.getSelection() : '';
+      var selections = currentHasActiveFile && typeof editor.listSelections === 'function' ?
+        editor.listSelections() :
+        [];
+      var primarySelection = selections && selections.length > 0 ? selections[0] : null;
+      var cursor = currentHasActiveFile ? editor.getCursor() : { line: 0, ch: 0 };
+      var from = primarySelection ? primarySelection.from() : cursor;
+      var to = primarySelection ? primarySelection.to() : cursor;
+
+      return {
+        selectionText: selectionText,
+        hasSelection: !!selectionText,
+        range: {
+          startLine: from.line,
+          startCh: from.ch,
+          endLine: to.line,
+          endCh: to.ch
+        },
+        cursor: {
+          line: cursor.line,
+          ch: cursor.ch
+        }
+      };
+    }
+
+    function insertAtCursor(text) {
+      if (!currentHasActiveFile) {
+        return false;
+      }
+      editor.replaceSelection(String(text || ''), 'around', '+input');
+      editor.focus();
+      scheduleEndSpacerUpdate();
+      scheduleCursorComfort();
+      return true;
+    }
+
+    function replaceSelection(text) {
+      if (!currentHasActiveFile) {
+        return false;
+      }
+      if (!getSelectionContext().hasSelection) {
+        return false;
+      }
+      editor.replaceSelection(String(text || ''), 'around', '+input');
+      editor.focus();
+      scheduleEndSpacerUpdate();
+      scheduleCursorComfort();
+      return true;
+    }
+
+    function appendToDocument(text) {
+      if (!currentHasActiveFile) {
+        return false;
+      }
+      var nextText = String(text || '');
+      var line = Math.max(editor.lineCount() - 1, 0);
+      var lastLine = editor.getLine(line) || '';
+      editor.replaceRange(nextText, { line: line, ch: lastLine.length }, { line: line, ch: lastLine.length }, '+input');
+      editor.focus();
+      scheduleEndSpacerUpdate();
+      scheduleCursorComfort();
+      return true;
+    }
+
     function setContent(content) {
       suppressChange = true;
       editor.setValue(content);
@@ -331,9 +421,26 @@
 
     return {
       applyActiveFileState: applyActiveFileState,
+      appendToDocument: appendToDocument,
       editor: editor,
+      getContent: function() {
+        return currentHasActiveFile ? editor.getValue() : '';
+      },
+      getDocumentKind: function() {
+        return resolveDocumentKind(currentLanguageId);
+      },
+      getFileName: function() {
+        return currentFileName;
+      },
+      getLanguageId: function() {
+        return currentLanguageId;
+      },
+      getSelectionContext: getSelectionContext,
       getScrollLockUntil: function() {
         return editorScrollLockUntil;
+      },
+      hasActiveFile: function() {
+        return currentHasActiveFile;
       },
       focus: function() {
         if (!currentHasActiveFile) {
@@ -342,11 +449,13 @@
         editor.focus();
         scheduleCursorComfort();
       },
+      insertAtCursor: insertAtCursor,
       refresh: function() {
         editor.refresh();
         scheduleEndSpacerUpdate();
         scheduleCursorComfort();
       },
+      replaceSelection: replaceSelection,
       setFileName: setFileName,
       setContent: setContent,
       setScrollLockUntil: function(value) {

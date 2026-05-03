@@ -5,6 +5,7 @@ import {
   PdfExportPreset
 } from '../models/pdf-export-models';
 import { ColorScheme } from '../models/ui-models';
+import { t } from '../services/localization-service';
 
 @Builder
 function StepButtonBuilder(
@@ -48,6 +49,7 @@ struct PresetButton {
 @Component
 export struct SettingsExportPdfSection {
   colors: ColorScheme = new ColorScheme();
+  @Prop appLanguage: string = 'en';
   @Prop pdfMarginVertical: number = 26;
   @Prop pdfMarginHorizontal: number = 30;
   @Prop pdfFontSize: number = 14;
@@ -63,6 +65,18 @@ export struct SettingsExportPdfSection {
   onResetPdfExport: () => void = () => {};
   onUsePdfPreset: (preset: PdfExportPreset) => void = () => {};
 
+  private presetLabel(presetId: string, fallback: string): string {
+    if (this.appLanguage === 'zh') {
+      switch (presetId) {
+        case 'default': return '默认';
+        case 'compact': return '紧凑';
+        case 'reading': return '阅读';
+        case 'paper': return '论文';
+      }
+    }
+    return fallback;
+  }
+
   private isSelectedPreset(preset: PdfExportPreset): boolean {
     return isPdfExportPreset(
       preset,
@@ -75,41 +89,41 @@ export struct SettingsExportPdfSection {
 
   build() {
     Column() {
-      Text('Export PDF')
+      Text(t(this.appLanguage, 'settings_export_pdf'))
         .fontSize(12)
         .fontColor(this.colors.secondary)
         .width('100%')
         .margin({ bottom: 8 })
 
       Row() {
-        Text('Preset')
+        Text(t(this.appLanguage, 'settings_preset'))
           .fontSize(13)
           .fontColor(this.colors.foreground)
         Blank()
         PresetButton({
           colors: this.colors,
-          label: getPdfExportPresetByIndex(0).label,
+          label: this.presetLabel(getPdfExportPresetByIndex(0).id, getPdfExportPresetByIndex(0).label),
           selected: this.isSelectedPreset(getPdfExportPresetByIndex(0)),
           leftMargin: 0,
           onPress: () => { this.onUsePdfPreset(getPdfExportPresetByIndex(0)); }
         })
         PresetButton({
           colors: this.colors,
-          label: getPdfExportPresetByIndex(1).label,
+          label: this.presetLabel(getPdfExportPresetByIndex(1).id, getPdfExportPresetByIndex(1).label),
           selected: this.isSelectedPreset(getPdfExportPresetByIndex(1)),
           leftMargin: 6,
           onPress: () => { this.onUsePdfPreset(getPdfExportPresetByIndex(1)); }
         })
         PresetButton({
           colors: this.colors,
-          label: getPdfExportPresetByIndex(2).label,
+          label: this.presetLabel(getPdfExportPresetByIndex(2).id, getPdfExportPresetByIndex(2).label),
           selected: this.isSelectedPreset(getPdfExportPresetByIndex(2)),
           leftMargin: 6,
           onPress: () => { this.onUsePdfPreset(getPdfExportPresetByIndex(2)); }
         })
         PresetButton({
           colors: this.colors,
-          label: getPdfExportPresetByIndex(3).label,
+          label: this.presetLabel(getPdfExportPresetByIndex(3).id, getPdfExportPresetByIndex(3).label),
           selected: this.isSelectedPreset(getPdfExportPresetByIndex(3)),
           leftMargin: 6,
           onPress: () => { this.onUsePdfPreset(getPdfExportPresetByIndex(3)); }
@@ -120,7 +134,7 @@ export struct SettingsExportPdfSection {
       .alignItems(VerticalAlign.Center)
 
       Row() {
-        Text('Page Margin V')
+        Text(t(this.appLanguage, 'settings_page_margin_vertical'))
           .fontSize(13)
           .fontColor(this.colors.foreground)
         Blank()
@@ -137,7 +151,7 @@ export struct SettingsExportPdfSection {
       .alignItems(VerticalAlign.Center)
 
       Row() {
-        Text('Page Margin H')
+        Text(t(this.appLanguage, 'settings_page_margin_horizontal'))
           .fontSize(13)
           .fontColor(this.colors.foreground)
         Blank()
@@ -154,7 +168,7 @@ export struct SettingsExportPdfSection {
       .alignItems(VerticalAlign.Center)
 
       Row() {
-        Text('Font Size')
+        Text(t(this.appLanguage, 'settings_font_size'))
           .fontSize(13)
           .fontColor(this.colors.foreground)
         Blank()
@@ -171,7 +185,7 @@ export struct SettingsExportPdfSection {
       .alignItems(VerticalAlign.Center)
 
       Row() {
-        Text('Line Height')
+        Text(t(this.appLanguage, 'settings_line_height'))
           .fontSize(13)
           .fontColor(this.colors.foreground)
         Blank()
@@ -189,7 +203,7 @@ export struct SettingsExportPdfSection {
 
       Row() {
         Blank()
-        Text('Reset PDF Export')
+        Text(t(this.appLanguage, 'settings_reset_pdf_export'))
           .fontSize(13)
           .fontColor(this.colors.foreground)
           .height(30)

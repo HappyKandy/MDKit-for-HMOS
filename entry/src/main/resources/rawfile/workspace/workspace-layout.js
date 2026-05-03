@@ -16,6 +16,11 @@
     var splitStartWeight = 50;
     var lastSplitEmit = 50;
 
+    function clearSplitDividerState() {
+      dividerEl.classList.remove('is-dragging');
+      dividerEl.classList.remove('is-hot');
+    }
+
     function refreshLayout() {
       requestAnimationFrame(function() {
         refresh();
@@ -59,9 +64,11 @@
 
     function finishSplitDrag() {
       if (!splitDragging) {
+        clearSplitDividerState();
         return;
       }
       splitDragging = false;
+      clearSplitDividerState();
       if (Math.abs(currentWeight - lastSplitEmit) >= 0.1) {
         lastSplitEmit = currentWeight;
         emit('split:' + currentWeight.toFixed(2));
@@ -74,6 +81,7 @@
           return;
         }
         splitDragging = true;
+        dividerEl.classList.add('is-dragging');
         splitStartX = event.clientX;
         splitStartWeight = currentWeight;
         dividerEl.setPointerCapture(event.pointerId);
@@ -86,8 +94,27 @@
 
       dividerEl.addEventListener('pointerup', finishSplitDrag);
       dividerEl.addEventListener('pointercancel', finishSplitDrag);
+      dividerEl.addEventListener('lostpointercapture', finishSplitDrag);
+      dividerEl.addEventListener('pointerup', function() {
+        requestAnimationFrame(clearSplitDividerState);
+      });
+      dividerEl.addEventListener('pointercancel', function() {
+        requestAnimationFrame(clearSplitDividerState);
+      });
+      dividerEl.addEventListener('lostpointercapture', function() {
+        requestAnimationFrame(clearSplitDividerState);
+      });
+      dividerEl.addEventListener('pointerenter', function() {
+        dividerEl.classList.add('is-hot');
+      });
+      dividerEl.addEventListener('pointerleave', function() {
+        if (!splitDragging) {
+          dividerEl.classList.remove('is-hot');
+        }
+      });
 
       window.addEventListener('resize', refresh);
+      window.addEventListener('pointerup', clearSplitDividerState);
     }
 
     bindEvents();

@@ -1,0 +1,126 @@
+:root {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --panel: #171a21;
+  --fg: #e8ecf3;
+  --muted: #98a3b3;
+  --accent: #3d8bff;
+  --border: #232a36;
+  --code-bg: #11151d;
+}
+
+body[data-color-mode="light"] {
+  color-scheme: light;
+  --bg: #f7f8fb;
+  --panel: #ffffff;
+  --fg: #1c2430;
+  --muted: #607085;
+  --accent: #0d63ff;
+  --border: #d9e0ea;
+  --code-bg: #f1f4f9;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: auto;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: "Consolas", "Cascadia Mono", "JetBrains Mono", monospace;
+}
+
+.ai-preview-root {
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px 18px;
+  background: var(--bg);
+}
+
+.ai-preview-content {
+  color: var(--fg);
+  line-height: 1.68;
+  font-size: 13px;
+  word-break: break-word;
+}
+
+.ai-preview-content > :first-child {
+  margin-top: 0;
+}
+
+.ai-preview-content h1,
+.ai-preview-content h2,
+.ai-preview-content h3,
+.ai-preview-content h4,
+.ai-preview-content h5,
+.ai-preview-content h6 {
+  margin: 1.1em 0 0.5em;
+  line-height: 1.35;
+  color: var(--fg);
+}
+
+.ai-preview-content p,
+.ai-preview-content ul,
+.ai-preview-content ol,
+.ai-preview-content blockquote,
+.ai-preview-content pre,
+.ai-preview-content table {
+  margin: 0.7em 0;
+}
+
+.ai-preview-content ul,
+.ai-preview-content ol {
+  padding-left: 1.3em;
+}
+
+.ai-preview-content blockquote {
+  margin-left: 0;
+  padding: 0.15em 0 0.15em 0.9em;
+  border-left: 3px solid var(--accent);
+  color: var(--muted);
+}
+
+.ai-preview-content code {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.1em 0.35em;
+  font-size: 0.95em;
+}
+
+.ai-preview-content pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  overflow: auto;
+}
+
+.ai-preview-content pre code {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.ai-preview-content table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.ai-preview-content th,
+.ai-preview-content td {
+  border: 1px solid var(--border);
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.ai-preview-content hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 1.2em 0;
+}
+
+.ai-preview-empty {
+  color: var(--muted);
+}

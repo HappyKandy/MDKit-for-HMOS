@@ -1,5 +1,6 @@
 import { OpenFile } from '../../models/editor-models';
 import { FileAccessUiConfig, RuntimeDeviceType } from '../../models/device-file-access-models';
+import { t } from '../localization-service';
 
 export class ImportCopyNoticeState {
   showImportCopyNotice: boolean = false;
@@ -27,7 +28,8 @@ export function closeImportCopyNoticeState(): ImportCopyNoticeState {
 
 export function getActiveFileOriginStatus(
   openFiles: OpenFile[],
-  activeTabIndex: number
+  activeTabIndex: number,
+  appLanguage: string
 ): string {
   if (activeTabIndex < 0 || activeTabIndex >= openFiles.length) {
     return '';
@@ -35,11 +37,11 @@ export function getActiveFileOriginStatus(
   const file = openFiles[activeTabIndex];
   if (file.fileOrigin === 'imported-copy') {
     return file.originalSyncState === 'stale' ?
-      'Imported Copy · Original Not Updated' :
-      'Imported Copy · Original Up to Date';
+      t(appLanguage, 'status_imported_copy_stale') :
+      t(appLanguage, 'status_imported_copy_synced');
   }
   if (file.fileOrigin === 'linked-file') {
-    return 'Workspace File';
+    return t(appLanguage, 'status_workspace_file');
   }
   return '';
 }
@@ -62,11 +64,12 @@ export function getCurrentFileMenuSaveLabel(
   fileAccessUi: FileAccessUiConfig,
   runtimeDeviceType: RuntimeDeviceType,
   openFiles: OpenFile[],
-  activeTabIndex: number
+  activeTabIndex: number,
+  appLanguage: string
 ): string {
   return shouldUseImportedCopyActions(runtimeDeviceType, openFiles, activeTabIndex) ?
     fileAccessUi.fileMenuSaveLabel :
-    'Save';
+    t(appLanguage, 'save_plain');
 }
 
 export function getCurrentFileMenuSecondarySaveLabel(

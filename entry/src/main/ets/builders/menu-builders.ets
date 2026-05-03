@@ -1,4 +1,5 @@
 import { ColorScheme } from '../models/ui-models';
+import { t } from '../services/localization-service';
 
 @Builder
 function MenuItemBuilder(
@@ -57,6 +58,7 @@ function MenuTextItemBuilder(
 @Builder
 export function FileMenuBuilder(
   colors: ColorScheme,
+  appLanguage: string,
   hoveredItem: string,
   onHoverChange: (value: string) => void,
   openFileLabel: string,
@@ -72,7 +74,7 @@ export function FileMenuBuilder(
   onExportPdf: () => void
 ) {
   Column() {
-    MenuItemBuilder('New File', 'Ctrl+N', 'file_new', hoveredItem, colors, onHoverChange, onNewFile)
+    MenuItemBuilder(t(appLanguage, 'file_new'), 'Ctrl+N', 'file_new', hoveredItem, colors, onHoverChange, onNewFile)
     MenuItemBuilder(openFileLabel, 'Ctrl+O', 'file_open', hoveredItem, colors, onHoverChange, onOpenFile)
 
     Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
@@ -93,7 +95,7 @@ export function FileMenuBuilder(
 
     Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
 
-    MenuTextItemBuilder('Export PDF / Print...', 'file_export_pdf', hoveredItem, colors, onHoverChange, onExportPdf)
+    MenuTextItemBuilder(t(appLanguage, 'file_export_pdf'), 'file_export_pdf', hoveredItem, colors, onHoverChange, onExportPdf)
   }
   .width(240)
   .padding({ top: 4, bottom: 4 })
@@ -106,6 +108,7 @@ export function FileMenuBuilder(
 @Builder
 export function EditMenuBuilder(
   colors: ColorScheme,
+  appLanguage: string,
   hoveredItem: string,
   onHoverChange: (value: string) => void,
   onUndo: () => void,
@@ -117,22 +120,22 @@ export function EditMenuBuilder(
   onFindReplace: () => void
 ) {
   Column() {
-    MenuItemBuilder('Undo', 'Ctrl+Z', 'edit_undo', hoveredItem, colors, onHoverChange, onUndo)
-    MenuItemBuilder('Redo', 'Ctrl+Y', 'edit_redo', hoveredItem, colors, onHoverChange, onRedo)
+    MenuItemBuilder(t(appLanguage, 'edit_undo'), 'Ctrl+Z', 'edit_undo', hoveredItem, colors, onHoverChange, onUndo)
+    MenuItemBuilder(t(appLanguage, 'edit_redo'), 'Ctrl+Y', 'edit_redo', hoveredItem, colors, onHoverChange, onRedo)
 
     Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
 
-    MenuItemBuilder('Cut', 'Ctrl+X', 'edit_cut', hoveredItem, colors, onHoverChange, onCut)
-    MenuItemBuilder('Copy', 'Ctrl+C', 'edit_copy', hoveredItem, colors, onHoverChange, onCopy)
-    MenuItemBuilder('Paste', 'Ctrl+V', 'edit_paste', hoveredItem, colors, onHoverChange, onPaste)
+    MenuItemBuilder(t(appLanguage, 'edit_cut'), 'Ctrl+X', 'edit_cut', hoveredItem, colors, onHoverChange, onCut)
+    MenuItemBuilder(t(appLanguage, 'edit_copy'), 'Ctrl+C', 'edit_copy', hoveredItem, colors, onHoverChange, onCopy)
+    MenuItemBuilder(t(appLanguage, 'edit_paste'), 'Ctrl+V', 'edit_paste', hoveredItem, colors, onHoverChange, onPaste)
 
     Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
 
-    MenuItemBuilder('Select All', 'Ctrl+A', 'edit_selall', hoveredItem, colors, onHoverChange, onSelectAll)
+    MenuItemBuilder(t(appLanguage, 'edit_select_all'), 'Ctrl+A', 'edit_selall', hoveredItem, colors, onHoverChange, onSelectAll)
 
     Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
 
-    MenuItemBuilder('Find / Replace', 'Ctrl+F', 'edit_find', hoveredItem, colors, onHoverChange, onFindReplace)
+    MenuItemBuilder(t(appLanguage, 'edit_find_replace'), 'Ctrl+F', 'edit_find', hoveredItem, colors, onHoverChange, onFindReplace)
   }
   .width(240)
   .padding({ top: 4, bottom: 4 })
@@ -145,6 +148,7 @@ export function EditMenuBuilder(
 @Builder
 export function ViewMenuBuilder(
   colors: ColorScheme,
+  appLanguage: string,
   hoveredItem: string,
   onHoverChange: (value: string) => void,
   onToggleExplorer: () => void,
@@ -152,12 +156,12 @@ export function ViewMenuBuilder(
   onToggleTheme: () => void
 ) {
   Column() {
-    MenuItemBuilder('Toggle Explorer', 'Ctrl+B', 'view_explorer', hoveredItem, colors, onHoverChange, onToggleExplorer)
-    MenuItemBuilder('Toggle Preview', 'Ctrl+Shift+V', 'view_preview', hoveredItem, colors, onHoverChange, onTogglePreview)
+    MenuItemBuilder(t(appLanguage, 'view_toggle_explorer'), 'Ctrl+B', 'view_explorer', hoveredItem, colors, onHoverChange, onToggleExplorer)
+    MenuItemBuilder(t(appLanguage, 'view_toggle_preview'), 'Ctrl+Shift+V', 'view_preview', hoveredItem, colors, onHoverChange, onTogglePreview)
 
     Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
 
-    MenuTextItemBuilder('Toggle Theme', 'view_theme', hoveredItem, colors, onHoverChange, onToggleTheme)
+    MenuTextItemBuilder(t(appLanguage, 'view_toggle_theme'), 'view_theme', hoveredItem, colors, onHoverChange, onToggleTheme)
   }
   .width(240)
   .padding({ top: 4, bottom: 4 })
@@ -170,17 +174,18 @@ export function ViewMenuBuilder(
 @Builder
 export function HelpMenuBuilder(
   colors: ColorScheme,
+  appLanguage: string,
   hoveredItem: string,
   onHoverChange: (value: string) => void,
   onHowFileSavingWorks: () => void,
   onAbout: () => void
 ) {
   Column() {
-    MenuTextItemBuilder('How File Saving Works', 'help_file_modes', hoveredItem, colors, onHoverChange, onHowFileSavingWorks)
+    MenuTextItemBuilder(t(appLanguage, 'help_file_saving'), 'help_file_modes', hoveredItem, colors, onHoverChange, onHowFileSavingWorks)
 
     Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
 
-    MenuTextItemBuilder('About MarkFlow', 'help_about', hoveredItem, colors, onHoverChange, onAbout)
+    MenuTextItemBuilder(t(appLanguage, 'help_about'), 'help_about', hoveredItem, colors, onHoverChange, onAbout)
   }
   .width(240)
   .padding({ top: 4, bottom: 4 })

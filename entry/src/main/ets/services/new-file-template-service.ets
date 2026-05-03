@@ -36,8 +36,18 @@ const TEMPLATES: NewFileTemplateOption[] = [
   createTemplate('gitignore', 'Git Ignore', '.gitignore', 'no extension')
 ];
 
-export function getNewFileTemplateOptions(): NewFileTemplateOption[] {
+function localizeDescription(appLanguage: string, description: string): string {
+  if (appLanguage !== 'zh') {
+    return description;
+  }
+  if (description === 'no extension') {
+    return '无扩展名';
+  }
+  return description;
+}
+
+export function getNewFileTemplateOptions(appLanguage: string): NewFileTemplateOption[] {
   return TEMPLATES.map((option: NewFileTemplateOption) =>
-    createTemplate(option.id, option.label, option.fileName, option.description)
+    createTemplate(option.id, option.label, option.fileName, localizeDescription(appLanguage, option.description))
   );
 }

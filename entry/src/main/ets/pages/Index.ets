@@ -8,21 +8,24 @@ import {
   TAG,
   WELCOME_CONTENT
 } from '../constants/editor-constants';
-import { dirFromUri, getFileName } from '../helpers/path-helpers';
 import {
   EditorSessionState,
   ExplorerDeleteResult,
   OpenFile,
   RecentFileItem,
+  StoredAiChatMessage,
+  StoredAiChatSession,
   TreeClipboardState,
   TreeNode,
   WorkspacePreferencesState
 } from '../models/editor-models';
 import { FileAccessUiConfig, RuntimeDeviceType } from '../models/device-file-access-models';
 import { ImportedFileLink } from '../models/imported-file-models';
+import { AiProviderConfig } from '../models/ai-provider-models';
 import { ColorScheme, MenuOverlayState, MenuPosition, MenuShadow, TreeContextOverlayState } from '../models/ui-models';
 import { NewFileTemplateOption } from '../models/new-file-models';
 import { WorkspaceConsoleMessage } from '../models/workspace-message-models';
+import { WorkspaceAiEditorContext } from '../models/workspace-ai-models';
 import {
   PDF_EXPORT_DEFAULT_FONT_SIZE,
   PDF_EXPORT_DEFAULT_LINE_HEIGHT,
@@ -36,6 +39,8 @@ import {
   HelpMenuBuilder,
   ViewMenuBuilder
 } from '../builders/menu-builders';
+import { AiPanel } from '../builders/ai-panel.builder';
+import { AboutPanel } from '../builders/about-panel.builder';
 import { FileSavingHelpPanel } from '../builders/file-saving-help-panel.builder';
 import { FileModeNoticePanel } from '../builders/file-mode-notice-panel.builder';
 import { NewFilePanel } from '../builders/new-file-panel.builder';
@@ -45,13 +50,20 @@ import {
 import { TreeContextMenuBuilder } from '../builders/tree-context-menu.builder';
 import { SettingsPanel } from '../builders/settings-panel.builder';
 import {
+  getImportCopyNoticeMessage,
+  normalizeAppLanguage,
+  t
+} from '../services/localization-service';
+import {
   createTextFile,
   pathExists,
   readTextSync
 } from '../services/file-service';
+import { PrintWarmupController } from '../services/print-warmup-service';
 import {
-  printCurrentWebViewAsPdf
-} from '../services/export-service';
+  WorkspaceFileController,
+  WorkspaceFileControllerHost
+} from '../services/workspace-file-controller-service';
 import {
   adjustEditorFontSize as calculateEditorFontSize,
   adjustEditorLineHeight as calculateEditorLineHeight,
@@ -81,6 +93,31 @@ import {
   WorkspaceShortcutHandlers
 } from '../services/keyboard-shortcuts-service';
 import {
+  AiChatMessage,
+  AiChatSessionSummary,
+  AiPanelAction,
+  buildAiSessionTitle,
+  createAiAssistantMessage,
+  createAiPanelActions,
+  createAiPendingMessage,
+  createAiUserMessage,
+  getAiActionLabel,
+  getAiPanelAutoSyncHint,
+  getAiPanelContextBadge,
+  getAiPanelEmptyHint,
+  getAiPanelInputPlaceholder,
+  getAiSelectionPreview,
+  getAiPanelSubtitle,
+  getAiPanelTitle
+} from '../services/ai-panel-service';
+import {
+  formatAiRequestError,
+  formatAiConfigError,
+  requestAiCompletion,
+  requestAiFreeformCompletion,
+  validateAiProviderConfig
+} from '../services/ai-provider-service';
+import {
   createClearedSearchStatus,
   createSearchCommand,
   parseSearchStatusPayload
@@ -89,26 +126,15 @@ import {
   cloneWorkspacePreferencesState,
   createWorkspacePreferencesState
 } from '../services/workspace-preferences-mapper-service';
+import { loadOpenFile } from '../services/document-actions-service';
 import {
-  createUntitledDocument,
-  loadOpenFile,
-  pickDocumentUris,
-  saveDocument,
-  saveDocumentAs
-} from '../services/document-actions-service';
-import {
-  showAboutDialog,
   showDeleteNodeDialog,
-  showSaveBackToOriginalFailedDialog,
+  showDeleteAiSessionDialog,
+  showPdfExportFailedDialog,
   showUnsavedTabDialog
 } from '../services/dialog-service';
 import { resolveRuntimeDeviceType } from '../services/device-mode-service';
 import { getFileAccessUiConfig } from '../services/file-access-ui-config-service';
-import {
-  getImportedWorkspaceDir,
-  importExternalFileToWorkspace,
-  saveImportedFileBackToOriginal
-} from '../services/imported-file-service';
 import {
   requestTabClose,
   TabCloseRequestHandlers
@@ -131,7 +157,6 @@ import {
   getCurrentFileMenuSecondarySaveShortcut as resolveCurrentFileMenuSecondarySaveShortcut,
   openImportCopyNoticeState,
   shouldShowFileModeNotice,
-  shouldUseImportedCopyActions as resolveShouldUseImportedCopyActions,
   toggleNoticePreference
 } from '../services/mobile/mobile-file-access-ui-service';
 import {
@@ -159,11 +184,8 @@ import {
   appendAndActivateOpenFile,
   closeTabInSession,
   findOpenFileIndex,
-  getFileContentForSave,
-  markOpenFileSaved,
   removeTabsForExplorerDelete,
-  switchToTab,
-  updateOpenFileAfterSaveAs
+  switchToTab
 } from '../services/session-service';
 import { getColorScheme, populateDarkScheme, populateLightScheme } from '../services/theme-service';
 import { getDirectoryForNode } from '../services/tree-service';
@@ -175,14 +197,26 @@ import {
   syncWorkspaceSearchCommand,
   syncWorkspaceTabs,
   syncWorkspaceTheme,
+  syncWorkspaceViewportRefresh,
   syncWorkspaceZoom
 } from '../services/workspace-host-service';
+import {
+  appendWorkspaceAiTextToDocument,
+  getWorkspaceAiEditorContext,
+  insertWorkspaceAiTextAtCursor,
+  replaceWorkspaceAiSelection
+} from '../services/workspace-ai-bridge-service';
 
 @Entry
 @Component
 struct Index {
-  // Theme
+  // Theme & Language
   @State currentTheme: string = 'dark';
+  @State appLanguage: string = 'zh';
+  @State aiBaseUrl: string = '';
+  @State aiApiKey: string = '';
+  @State aiModel: string = '';
+  @State aiMarkdownFontSize: number = 17;
 
   // Multi-file
   @State openFiles: OpenFile[] = [];
@@ -214,17 +248,35 @@ struct Index {
   @State showFileModeNotice: boolean = false;
   @State showImportCopyNotice: boolean = false;
   @State runtimeDeviceType: RuntimeDeviceType = RuntimeDeviceType.PHONE;
-  @State fileAccessUi: FileAccessUiConfig = getFileAccessUiConfig(RuntimeDeviceType.PHONE);
+  @State fileAccessUi: FileAccessUiConfig = getFileAccessUiConfig(RuntimeDeviceType.PHONE, 'zh');
   @State pendingImportUris: string[] = [];
   @State fileSavingHelpVisible: boolean = false;
-
-  // Activity bar
-  @State activeActivity: string = 'explorer';
+  @State aboutPanelVisible: boolean = false;
+  @State aiVisible: boolean = false;
+  @State aiBusy: boolean = false;
+  @State aiResultText: string = '';
+  @State aiMessages: AiChatMessage[] = [];
+  @State aiSessions: AiChatSessionSummary[] = [];
+  @State aiActiveSessionId: string = '';
+  @State aiActiveMessageId: string = '';
+  @State aiInputText: string = '';
+  @State aiContextBadge: string = '';
+  @State aiSelectionPreview: string = '';
+  @State aiCanReplaceSelection: boolean = false;
+  @State aiAutoSyncHint: string = getAiPanelAutoSyncHint('zh', false);
+  @State aiActions: AiPanelAction[] = createAiPanelActions('zh');
+  @State aiSessionManagerVisible: boolean = false;
+  @State aiMessageRenderVersion: number = 0;
+  @State aiPanelWidth: number = 360;
+  @State aiPanelResizing: boolean = false;
+  @State aiPanelPreviewWidth: number = 360;
+  @State aiPanelExpansionMaskVisible: boolean = false;
+  @State aiPanelExpansionMaskWidth: number = 0;
+  @State workspaceBodyWidth: number = 0;
 
   // Menu
   @State openMenu: string = '';
   @State hoveredItem: string = '';
-  @State fileRecentMenuOpen: boolean = false;
   @State menuOffsetX: number = 0;
   @State settingsVisible: boolean = false;
   @State searchVisible: boolean = false;
@@ -253,8 +305,56 @@ struct Index {
   private isEditorReady: boolean = false;
   private filesDir: string = '';
   private themeCommitTimer: number = -1;
-  private readonly newFileOptions: NewFileTemplateOption[] = getNewFileTemplateOptions();
-
+  private aiPanelResizeBaseWidth: number = 360;
+  private aiPanelMaskTicket: number = 0;
+  private aiContextSyncTicket: number = 0;
+  private aiMessageSeq: number = 0;
+  private aiLastContextSignature: string = '';
+  private aiSessionSeq: number = 0;
+  private aiSessionStore: StoredAiChatSession[] = [];
+  private printWarmupController: PrintWarmupController = new PrintWarmupController();
+  private fileController: WorkspaceFileController = new WorkspaceFileController({
+    getAbilityContext: (): common.UIAbilityContext => this.getAbilityContext(),
+    getEditorController: (): webview.WebviewController => this.editorController,
+    getRuntimeDeviceType: (): RuntimeDeviceType => this.runtimeDeviceType,
+    getAppLanguage: (): string => this.appLanguage,
+    getFilesDir: (): string => this.filesDir,
+    getNewFileTargetDir: (): string => this.newFileTargetDir,
+    getIsEditorReady: (): boolean => this.isEditorReady,
+    getOpenFiles: (): OpenFile[] => this.openFiles,
+    setOpenFiles: (openFiles: OpenFile[]): void => { this.openFiles = openFiles; },
+    getActiveTabIndex: (): number => this.activeTabIndex,
+    setActiveTabIndex: (index: number): void => { this.activeTabIndex = index; },
+    getCurrentContent: (): string => this.currentContent,
+    setCurrentContent: (content: string): void => { this.currentContent = content; },
+    getImportedFileLinks: (): ImportedFileLink[] => this.importedFileLinks,
+    getSkipImportCopyNotice: (): boolean => this.skipImportCopyNotice,
+    getPendingImportUris: (): string[] => this.pendingImportUris,
+    openImportCopyNotice: (uris: string[]): void => { this.openImportCopyNotice(uris); },
+    closeImportCopyNotice: (): void => { this.closeImportCopyNotice(); },
+    persistWorkspacePreferences: (): void => { this.persistWorkspacePreferences(); },
+    applyImportedMetadata: (file: OpenFile): OpenFile => this.applyImportedMetadata(file),
+    rememberFile: (file: OpenFile): void => { this.rememberFile(file); },
+    rememberExplorerFile: (uri: string): void => { this.rememberExplorerFile(uri); },
+    removeExplorerFileByUri: (uri: string): void => { this.removeExplorerFileByUri(uri); },
+    rememberImportedFileLink: (copyUri: string, sourceUri: string, sourceName: string): void => {
+      this.rememberImportedFileLink(copyUri, sourceUri, sourceName);
+    },
+    syncExplorerWithOpenFiles: (): void => { this.syncExplorerWithOpenFiles(); },
+    refreshActiveWorkspaceView: (): void => { this.refreshActiveWorkspaceView(); },
+    updateWorkspaceExplorer: (): void => { this.updateWorkspaceExplorer(); },
+    refreshTree: (): void => { this.refreshTree(); },
+    buildSessionState: (): EditorSessionState => this.buildSessionState(),
+    applySessionState: (state: EditorSessionState): void => { this.applySessionState(state); },
+    switchTab: (index: number): void => { this.switchTab(index); },
+    updateWorkspaceTabs: (): void => { this.updateWorkspaceTabs(); },
+    updateWorkspaceLayout: (): void => { this.updateWorkspaceLayout(); },
+    closeNewFilePanel: (): void => { this.closeNewFilePanel(); },
+    getPdfMarginVertical: (): number => this.pdfMarginVertical,
+    getPdfMarginHorizontal: (): number => this.pdfMarginHorizontal,
+    getPdfFontSize: (): number => this.pdfFontSize,
+    getPdfLineHeight: (): number => this.pdfLineHeight
+  } as WorkspaceFileControllerHost);
   // VS Code color system
   private readonly COLORS_DARK: ColorScheme = new ColorScheme();
   private readonly COLORS_LIGHT: ColorScheme = new ColorScheme();
@@ -263,9 +363,8 @@ struct Index {
     populateDarkScheme(this.COLORS_DARK);
     populateLightScheme(this.COLORS_LIGHT);
 
-    this.activeActivity = 'explorer';
-    this.resolveRuntimeDevice();
     this.loadSavedWorkspacePreferences();
+    this.resolveRuntimeDevice();
     this.maybeShowFileModeNotice();
     this.initWelcomeFile();
   }
@@ -290,28 +389,11 @@ struct Index {
     return s;
   }
 
-  private runContentResizeTransition(applyLayoutChange: () => void): void {
-    applyLayoutChange();
-  }
-
   private setTreeVisibleWithTransition(visible: boolean): void {
     if (this.treeVisible === visible) {
       return;
     }
-    this.runContentResizeTransition(() => {
-      this.treeVisible = visible;
-      this.updateWorkspaceExplorer();
-      this.persistWorkspacePreferences();
-    });
-  }
-
-  private showExplorerFromActivity(): void {
-    if (this.treeNodes.length === 0 && this.filesDir) {
-      this.rebuildExplorerTree();
-      this.updateWorkspaceExplorer();
-    }
-    this.treeVisible = true;
-    this.activeActivity = 'explorer';
+    this.treeVisible = visible;
     this.updateWorkspaceExplorer();
     this.persistWorkspacePreferences();
   }
@@ -321,14 +403,20 @@ struct Index {
       this.setTreeVisibleWithTransition(false);
       return;
     }
-    this.showExplorerFromActivity();
+    if (this.treeNodes.length === 0 && this.filesDir) {
+      this.rebuildExplorerTree();
+      this.updateWorkspaceExplorer();
+    }
+    this.treeVisible = true;
+    this.updateWorkspaceExplorer();
+    this.persistWorkspacePreferences();
   }
 
   // ---------- lifecycle ----------
 
   private initWelcomeFile() {
     try {
-      const context = getContext(this) as common.UIAbilityContext;
+      const context = this.getAbilityContext();
       this.filesDir = context.filesDir;
       this.migrateExplorerFilesForCurrentDevice();
       const welcomePath = this.filesDir + '/welcome.md';
@@ -435,12 +523,29 @@ struct Index {
   }
 
   private getAbilityContext(): common.UIAbilityContext {
-    return getContext(this) as common.UIAbilityContext;
+    return this.getUIContext().getHostContext() as common.UIAbilityContext;
   }
 
   private buildWorkspacePreferencesState(): WorkspacePreferencesState {
     return createWorkspacePreferencesState(
       this.currentTheme,
+      this.appLanguage,
+      this.aiBaseUrl,
+      this.aiApiKey,
+      this.aiModel,
+      this.aiMarkdownFontSize,
+      this.aiSessionStore,
+      this.aiActiveSessionId,
+      this.aiMessages.map((item: AiChatMessage) => {
+        const stored = new StoredAiChatMessage();
+        stored.id = item.id;
+        stored.role = item.role;
+        stored.title = item.title;
+        stored.content = item.content;
+        stored.writable = item.writable;
+        return stored;
+      }),
+      this.aiActiveMessageId,
       this.treeVisible,
       this.treeWidth,
       this.previewCollapsed,
@@ -474,6 +579,83 @@ struct Index {
   private applyWorkspacePreferencesState(source: WorkspacePreferencesState): void {
     const state = cloneWorkspacePreferencesState(source);
     this.currentTheme = state.currentTheme;
+    this.appLanguage = state.appLanguage;
+    this.aiBaseUrl = state.aiBaseUrl;
+    this.aiApiKey = state.aiApiKey;
+    this.aiModel = state.aiModel;
+    this.aiMarkdownFontSize = state.aiMarkdownFontSize;
+    this.aiActions = createAiPanelActions(state.appLanguage);
+    this.aiAutoSyncHint = getAiPanelAutoSyncHint(state.appLanguage, this.aiVisible);
+    this.aiSessionStore = state.aiChatSessions.map((item: StoredAiChatSession) => {
+      const session = new StoredAiChatSession();
+      session.id = item.id;
+      session.title = item.title;
+      session.updatedAt = item.updatedAt;
+      session.messages = item.messages.map((raw: StoredAiChatMessage) => {
+        const stored = new StoredAiChatMessage();
+        stored.id = raw.id;
+        stored.role = raw.role;
+        stored.title = raw.title;
+        stored.content = raw.content;
+        stored.writable = raw.writable;
+        return stored;
+      });
+      return session;
+    });
+    this.aiActiveSessionId = state.aiActiveSessionId;
+    const restoreLegacyMessages = (): AiChatMessage[] => {
+      return state.aiChatMessages.map((item: StoredAiChatMessage) => {
+        const message = new AiChatMessage();
+        message.id = item.id;
+        message.role = item.role;
+        message.title = item.title;
+        message.content = item.content;
+        message.writable = item.writable;
+        return message;
+      });
+    };
+    this.aiMessages = [];
+    this.aiActiveMessageId = '';
+    this.aiResultText = '';
+    if (this.aiSessionStore.length <= 0 && state.aiChatMessages.length > 0) {
+      const legacyMessages = restoreLegacyMessages();
+      const legacyActiveMessageId = state.aiActiveMessageId;
+      this.createNewAiSession();
+      this.aiMessages = legacyMessages;
+      this.aiActiveMessageId = legacyActiveMessageId;
+      if (!this.aiMessages.find((item: AiChatMessage) => item.id === this.aiActiveMessageId)) {
+        this.aiActiveMessageId = this.aiMessages.length > 0 ? this.aiMessages[this.aiMessages.length - 1].id : '';
+      }
+      this.aiResultText = this.getActiveAiMessageContent();
+      this.syncActiveAiSession(this.aiMessages.length > 0 ? this.aiMessages[0].content : '');
+    } else {
+      this.refreshAiSessionSummaries();
+      if (!this.aiActiveSessionId && this.aiSessions.length > 0) {
+        this.aiActiveSessionId = this.aiSessions[0].id;
+      }
+      if (this.aiActiveSessionId) {
+        const matched = this.aiSessionStore.find((session: StoredAiChatSession) => session.id === this.aiActiveSessionId);
+        if (matched) {
+          this.aiMessages = matched.messages.map((item: StoredAiChatMessage) => {
+            const message = new AiChatMessage();
+            message.id = item.id;
+            message.role = item.role;
+            message.title = item.title;
+            message.content = item.content;
+            message.writable = item.writable;
+            return message;
+          });
+        }
+      }
+      if (this.aiMessages.length <= 0 && state.aiChatMessages.length > 0) {
+        this.aiMessages = restoreLegacyMessages();
+      }
+      this.aiActiveMessageId = state.aiActiveMessageId;
+      if (!this.aiMessages.find((item: AiChatMessage) => item.id === this.aiActiveMessageId)) {
+        this.aiActiveMessageId = this.aiMessages.length > 0 ? this.aiMessages[this.aiMessages.length - 1].id : '';
+      }
+      this.aiResultText = this.getActiveAiMessageContent();
+    }
     this.treeVisible = state.treeVisible;
     this.treeWidth = state.treeWidth;
     this.previewCollapsed = state.previewCollapsed;
@@ -498,7 +680,9 @@ struct Index {
 
   private resolveRuntimeDevice(): void {
     this.runtimeDeviceType = resolveRuntimeDeviceType();
-    this.fileAccessUi = getFileAccessUiConfig(this.runtimeDeviceType);
+    this.fileAccessUi = getFileAccessUiConfig(this.runtimeDeviceType, this.appLanguage);
+    this.aiPanelWidth = this.clampAiPanelWidth(this.runtimeDeviceType === RuntimeDeviceType.TWO_IN_ONE ? 440 : 340);
+    this.aiPanelPreviewWidth = this.aiPanelWidth;
   }
 
   private maybeShowFileModeNotice(): void {
@@ -604,6 +788,15 @@ struct Index {
     this.applyEditorTypographySettings(getDefaultEditorTypography());
   }
 
+  private adjustAiMarkdownFontSize(delta: number): void {
+    const nextSize = Math.max(9, Math.min(24, this.aiMarkdownFontSize + delta));
+    if (nextSize === this.aiMarkdownFontSize) {
+      return;
+    }
+    this.aiMarkdownFontSize = nextSize;
+    this.persistWorkspacePreferences();
+  }
+
   private getCurrentPdfExportSettings(): PdfExportSettings {
     return createPdfExportSettings(
       this.pdfMarginVertical,
@@ -682,6 +875,515 @@ struct Index {
     this.fileSavingHelpVisible = false;
   }
 
+  private openAboutPanel(): void {
+    this.aboutPanelVisible = true;
+    this.openMenu = '';
+    this.hoveredItem = '';
+  }
+
+  private closeAboutPanel(): void {
+    this.aboutPanelVisible = false;
+  }
+
+  private closeAiPanel(): void {
+    if (!this.aiVisible) {
+      return;
+    }
+    this.stopAiContextAutoSync();
+    this.aiSessionManagerVisible = false;
+    this.aiVisible = false;
+    this.aiPanelResizing = false;
+    this.aiPanelPreviewWidth = this.aiPanelWidth;
+    if (this.currentTheme === 'light') {
+      const maskTicket = ++this.aiPanelMaskTicket;
+      this.aiPanelExpansionMaskWidth = this.aiPanelWidth + 10;
+      this.aiPanelExpansionMaskVisible = true;
+      setTimeout(() => {
+        if (this.aiPanelMaskTicket !== maskTicket || this.aiVisible) {
+          return;
+        }
+        this.aiPanelExpansionMaskVisible = false;
+      }, 220);
+    } else {
+      this.aiPanelExpansionMaskVisible = false;
+    }
+    this.scheduleWorkspaceViewportRefresh();
+  }
+
+  private toggleAiPanelFromActivity(): void {
+    if (this.aiVisible) {
+      this.closeAiPanel();
+      return;
+    }
+    this.aiVisible = true;
+    this.aiPanelResizing = false;
+    this.aiPanelPreviewWidth = this.aiPanelWidth;
+    this.aiPanelExpansionMaskVisible = false;
+    this.aiSessionManagerVisible = false;
+    this.scheduleWorkspaceViewportRefresh();
+    this.openMenu = '';
+    this.hoveredItem = '';
+    this.settingsVisible = false;
+    this.searchVisible = false;
+    if (this.aiSessionStore.length <= 0) {
+      this.createNewAiSession();
+    }
+    this.startAiContextAutoSync();
+    void this.refreshAiContext();
+  }
+
+  private scheduleWorkspaceViewportRefresh(): void {
+    syncWorkspaceViewportRefresh(this.editorController, this.isEditorReady);
+    setTimeout(() => {
+      syncWorkspaceViewportRefresh(this.editorController, this.isEditorReady);
+    }, 32);
+    setTimeout(() => {
+      syncWorkspaceViewportRefresh(this.editorController, this.isEditorReady);
+    }, 120);
+  }
+
+  private clampAiPanelWidth(width: number): number {
+    const minWidth = this.runtimeDeviceType === RuntimeDeviceType.TWO_IN_ONE ? 340 : 260;
+    const maxWidth = this.runtimeDeviceType === RuntimeDeviceType.TWO_IN_ONE ? 860 : 620;
+    return Math.max(minWidth, Math.min(maxWidth, Math.round(width)));
+  }
+
+  private getAiResizePreviewLineX(): number {
+    const previewWidth = this.aiPanelResizing ? this.aiPanelPreviewWidth : this.aiPanelWidth;
+    return Math.max(48, this.workspaceBodyWidth - previewWidth - 5);
+  }
+
+  private beginAiPanelResize(): void {
+    this.aiPanelResizeBaseWidth = this.aiPanelWidth;
+    this.aiPanelPreviewWidth = this.aiPanelWidth;
+    this.aiPanelResizing = true;
+  }
+
+  private updateAiPanelResize(offsetX: number): void {
+    const nextWidth = this.clampAiPanelWidth(this.aiPanelResizeBaseWidth - offsetX);
+    if (nextWidth === this.aiPanelPreviewWidth) {
+      return;
+    }
+    this.aiPanelPreviewWidth = nextWidth;
+  }
+
+  private finishAiPanelResize(): void {
+    if (!this.aiPanelResizing) {
+      return;
+    }
+    this.aiPanelWidth = this.aiPanelPreviewWidth;
+    this.aiPanelResizing = false;
+    this.aiPanelResizeBaseWidth = this.aiPanelWidth;
+    this.scheduleWorkspaceViewportRefresh();
+  }
+
+  private createAiMessageId(prefix: string): string {
+    this.aiMessageSeq += 1;
+    return `${prefix}-${Date.now()}-${this.aiMessageSeq}`;
+  }
+
+  private createAiSessionId(): string {
+    this.aiSessionSeq += 1;
+    return `session-${Date.now()}-${this.aiSessionSeq}`;
+  }
+
+  private buildAiContextSignature(context: WorkspaceAiEditorContext): string {
+    return [
+      context.hasActiveFile ? '1' : '0',
+      context.fileName,
+      context.language,
+      context.documentKind,
+      context.hasSelection ? '1' : '0',
+      context.selectionText,
+      context.content.length.toString()
+    ].join('|');
+  }
+
+  private buildAiSessionSummary(session: StoredAiChatSession): AiChatSessionSummary {
+    const summary = new AiChatSessionSummary();
+    summary.id = session.id;
+    summary.title = session.title;
+    summary.updatedAt = session.updatedAt;
+    return summary;
+  }
+
+  private refreshAiSessionSummaries(): void {
+    const sorted = [...this.aiSessionStore].sort((a: StoredAiChatSession, b: StoredAiChatSession) => b.updatedAt - a.updatedAt);
+    this.aiSessions = sorted.map((session: StoredAiChatSession) => this.buildAiSessionSummary(session));
+  }
+
+  private findReusableAiSession(): StoredAiChatSession | undefined {
+    return this.aiSessionStore.find((session: StoredAiChatSession) =>
+      session.messages.length <= 0 && session.title === buildAiSessionTitle(this.appLanguage, ''));
+  }
+
+  private activateAiSession(session: StoredAiChatSession, closeManager: boolean = true): void {
+    this.aiActiveSessionId = session.id;
+    this.aiMessages = session.messages.map((item: StoredAiChatMessage) => {
+      const message = new AiChatMessage();
+      message.id = item.id;
+      message.role = item.role;
+      message.title = item.title;
+      message.content = item.content;
+      message.writable = item.writable;
+      return message;
+    });
+    this.aiMessageRenderVersion += 1;
+    this.aiActiveMessageId = this.aiMessages.length > 0 ? this.aiMessages[this.aiMessages.length - 1].id : '';
+    this.aiResultText = this.getActiveAiMessageContent();
+    if (closeManager) {
+      this.aiSessionManagerVisible = false;
+    }
+  }
+
+  private ensureActiveAiSession(): void {
+    if (!this.aiActiveSessionId) {
+      const session = new StoredAiChatSession();
+      session.id = this.createAiSessionId();
+      session.title = buildAiSessionTitle(this.appLanguage, '');
+      session.updatedAt = Date.now();
+      session.messages = [];
+      this.aiSessionStore = [session, ...this.aiSessionStore];
+      this.aiActiveSessionId = session.id;
+      this.refreshAiSessionSummaries();
+    }
+  }
+
+  private syncActiveAiSession(titleSeed: string = ''): void {
+    this.ensureActiveAiSession();
+    this.aiSessionStore = this.aiSessionStore.map((session: StoredAiChatSession) => {
+      if (session.id !== this.aiActiveSessionId) {
+        return session;
+      }
+      const next = new StoredAiChatSession();
+      next.id = session.id;
+      next.title = session.title && session.title !== buildAiSessionTitle(this.appLanguage, '') ?
+        session.title : buildAiSessionTitle(this.appLanguage, titleSeed);
+      next.updatedAt = Date.now();
+      next.messages = this.aiMessages.map((message: AiChatMessage) => {
+        const stored = new StoredAiChatMessage();
+        stored.id = message.id;
+        stored.role = message.role;
+        stored.title = message.title;
+        stored.content = message.content;
+        stored.writable = message.writable;
+        return stored;
+      });
+      return next;
+    });
+    this.refreshAiSessionSummaries();
+    this.persistAiConversation();
+  }
+
+  private createNewAiSession(): void {
+    const reusable = this.findReusableAiSession();
+    if (reusable) {
+      this.activateAiSession(reusable);
+      this.persistAiConversation();
+      return;
+    }
+    const session = new StoredAiChatSession();
+    session.id = this.createAiSessionId();
+    session.title = buildAiSessionTitle(this.appLanguage, '');
+    session.updatedAt = Date.now();
+    session.messages = [];
+    this.aiSessionStore = [session, ...this.aiSessionStore];
+    this.aiActiveSessionId = session.id;
+    this.aiMessages = [];
+    this.aiMessageRenderVersion += 1;
+    this.aiActiveMessageId = '';
+    this.aiResultText = '';
+    this.refreshAiSessionSummaries();
+    this.aiSessionManagerVisible = false;
+    this.persistAiConversation();
+  }
+
+  private switchAiSession(sessionId: string): void {
+    const matched = this.aiSessionStore.find((session: StoredAiChatSession) => session.id === sessionId);
+    if (!matched) {
+      return;
+    }
+    this.activateAiSession(matched);
+    this.persistAiConversation();
+  }
+
+  private performDeleteAiSession(sessionId: string): void {
+    const nextStore = this.aiSessionStore.filter((session: StoredAiChatSession) => session.id !== sessionId);
+    if (nextStore.length === this.aiSessionStore.length) {
+      return;
+    }
+    this.aiSessionStore = nextStore;
+    if (this.aiActiveSessionId === sessionId) {
+      if (this.aiSessionStore.length > 0) {
+        this.switchAiSession(this.aiSessionStore[0].id);
+      } else {
+      this.aiActiveSessionId = '';
+      this.aiMessages = [];
+      this.aiMessageRenderVersion += 1;
+      this.aiActiveMessageId = '';
+      this.aiResultText = '';
+      this.createNewAiSession();
+      }
+    } else {
+      this.refreshAiSessionSummaries();
+      this.persistAiConversation();
+    }
+  }
+
+  private deleteAiSession(sessionId: string): void {
+    const matched = this.aiSessionStore.find((session: StoredAiChatSession) => session.id === sessionId);
+    if (!matched) {
+      return;
+    }
+    showDeleteAiSessionDialog(this.appLanguage, matched.title, (): void => {
+      this.performDeleteAiSession(sessionId);
+    });
+  }
+
+  private openAiSessionManager(): void {
+    this.aiSessionManagerVisible = true;
+  }
+
+  private closeAiSessionManager(): void {
+    this.aiSessionManagerVisible = false;
+  }
+
+  private applyAiContext(context: WorkspaceAiEditorContext): void {
+    this.aiContextBadge = getAiPanelContextBadge(this.appLanguage, context);
+    this.aiSelectionPreview = getAiSelectionPreview(this.appLanguage, context);
+    this.aiCanReplaceSelection = context.hasSelection;
+    this.aiLastContextSignature = this.buildAiContextSignature(context);
+  }
+
+  private getActiveAiMessageContent(): string {
+    if (!this.aiActiveMessageId) {
+      return '';
+    }
+    return this.getAiMessageContentById(this.aiActiveMessageId);
+  }
+
+  private getAiMessageContentById(messageId: string): string {
+    if (!messageId) {
+      return '';
+    }
+    const matched = this.aiMessages.find((item: AiChatMessage) => item.id === messageId);
+    if (!matched || matched.role !== 'assistant' || matched.pending || !matched.writable) {
+      return '';
+    }
+    return matched.content;
+  }
+
+  private persistAiConversation(): void {
+    this.persistWorkspacePreferences();
+  }
+
+  private selectAiMessage(messageId: string): void {
+    this.aiActiveMessageId = messageId;
+    this.aiResultText = this.getActiveAiMessageContent();
+    this.persistAiConversation();
+  }
+
+  private pushAiMessage(message: AiChatMessage): void {
+    this.aiMessages = [...this.aiMessages, message];
+    this.aiMessageRenderVersion += 1;
+    this.selectAiMessage(message.id);
+    if (message.role === 'user') {
+      this.syncActiveAiSession(message.content);
+    } else {
+      this.syncActiveAiSession();
+    }
+  }
+
+  private replaceAiMessage(messageId: string, nextMessage: AiChatMessage): void {
+    this.aiMessages = this.aiMessages.map((item: AiChatMessage) => item.id === messageId ? nextMessage : item);
+    this.aiMessageRenderVersion += 1;
+    this.selectAiMessage(nextMessage.id);
+    this.syncActiveAiSession();
+    const activeSession = this.aiSessionStore.find((session: StoredAiChatSession) => session.id === this.aiActiveSessionId);
+    if (activeSession) {
+      this.activateAiSession(activeSession, false);
+    }
+  }
+
+  private buildAiProviderConfig(): AiProviderConfig {
+    const config = new AiProviderConfig();
+    config.baseUrl = this.aiBaseUrl;
+    config.apiKey = this.aiApiKey;
+    config.model = this.aiModel;
+    return config;
+  }
+
+  private async refreshAiContext(): Promise<void> {
+    try {
+      const context = await getWorkspaceAiEditorContext(this.editorController, this.isEditorReady);
+      this.applyAiContext(context);
+      this.aiAutoSyncHint = getAiPanelAutoSyncHint(this.appLanguage, this.aiVisible);
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'refreshAiContext failed: %{public}s', JSON.stringify(err));
+      this.aiContextBadge = this.appLanguage === 'zh' ? '上下文读取失败' : 'Failed to read context';
+      this.aiSelectionPreview = this.appLanguage === 'zh' ? '上下文暂不可用。' : 'Context is temporarily unavailable.';
+      this.aiCanReplaceSelection = false;
+      this.aiAutoSyncHint = this.appLanguage === 'zh' ? '自动同步失败，稍后重试' : 'Auto-sync failed, retrying soon';
+    }
+  }
+
+  private startAiContextAutoSync(): void {
+    const ticket = ++this.aiContextSyncTicket;
+    this.aiAutoSyncHint = getAiPanelAutoSyncHint(this.appLanguage, true);
+    const loop = () => {
+      if (ticket !== this.aiContextSyncTicket || !this.aiVisible) {
+        return;
+      }
+      void this.refreshAiContext();
+      setTimeout(loop, 1400);
+    };
+    setTimeout(loop, 320);
+  }
+
+  private stopAiContextAutoSync(): void {
+    this.aiContextSyncTicket += 1;
+    this.aiAutoSyncHint = getAiPanelAutoSyncHint(this.appLanguage, false);
+  }
+
+  private async runAiAction(actionId: string): Promise<void> {
+    if (this.aiBusy) {
+      return;
+    }
+    const userMessageId = this.createAiMessageId('user');
+    const pendingMessageId = this.createAiMessageId('assistant');
+    this.pushAiMessage(createAiUserMessage(this.appLanguage, actionId, userMessageId));
+    this.pushAiMessage(createAiPendingMessage(this.appLanguage, actionId, pendingMessageId));
+    this.aiBusy = true;
+    try {
+      const config = this.buildAiProviderConfig();
+      const configError = validateAiProviderConfig(config);
+      if (configError) {
+        const failureText = formatAiConfigError(this.appLanguage, configError);
+        this.aiResultText = failureText;
+        this.replaceAiMessage(
+          pendingMessageId,
+          createAiAssistantMessage(getAiActionLabel(this.appLanguage, actionId), failureText, pendingMessageId, false)
+        );
+        return;
+      }
+      const context = await getWorkspaceAiEditorContext(this.editorController, this.isEditorReady);
+      this.applyAiContext(context);
+      if (!context.hasActiveFile) {
+        const failureText = this.appLanguage === 'zh' ?
+          '当前没有活动文件，无法执行 AI 命令。' :
+          'There is no active file, so the AI action cannot run.';
+        this.aiResultText = failureText;
+        this.replaceAiMessage(
+          pendingMessageId,
+          createAiAssistantMessage(getAiActionLabel(this.appLanguage, actionId), failureText, pendingMessageId, false)
+        );
+        return;
+      }
+      const content = await requestAiCompletion(this.appLanguage, actionId, context, config);
+      this.aiResultText = content;
+      this.replaceAiMessage(
+        pendingMessageId,
+        createAiAssistantMessage(getAiActionLabel(this.appLanguage, actionId), content, pendingMessageId)
+      );
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, 'runAiAction failed: %{public}s', JSON.stringify(err));
+      const failureText = formatAiRequestError(this.appLanguage, err as Object);
+      this.aiResultText = failureText;
+      this.replaceAiMessage(
+        pendingMessageId,
+        createAiAssistantMessage(getAiActionLabel(this.appLanguage, actionId), failureText, pendingMessageId, false)
+      );
+    } finally {
+      this.aiBusy = false;
+    }
+  }
+
+  private async runAiInputPrompt(): Promise<void> {
+    const prompt = this.aiInputText.trim();
+    if (!prompt || this.aiBusy) {
+      return;
+    }
+    const userMessageId = this.createAiMessageId('user');
+    const pendingMessageId = this.createAiMessageId('assistant');
+    this.pushAiMessage(createAiUserMessage(this.appLanguage, 'custom', userMessageId, prompt));
+    this.pushAiMessage(createAiPendingMessage(this.appLanguage, 'custom', pendingMessageId));
+    this.aiBusy = true;
+    this.aiInputText = '';
+    try {
+      const config = this.buildAiProviderConfig();
+      const configError = validateAiProviderConfig(config);
+      if (configError) {
+        const failureText = formatAiConfigError(this.appLanguage, configError);
+        this.aiResultText = failureText;
+        this.replaceAiMessage(
+          pendingMessageId,
+          createAiAssistantMessage(getAiActionLabel(this.appLanguage, 'custom'), failureText, pendingMessageId, false)
+        );
+        return;
+      }
+      const context = await getWorkspaceAiEditorContext(this.editorController, this.isEditorReady);
+      this.applyAiContext(context);
+      const content = await requestAiFreeformCompletion(this.appLanguage, prompt, context, config);
+      this.aiResultText = content;
+      this.replaceAiMessage(
+        pendingMessageId,
+        createAiAssistantMessage(getAiActionLabel(this.appLanguage, 'custom'), content, pendingMessageId)
+      );
+    } catch (err) {
+      hilog.error(DOMAIN, TAG, 'runAiInputPrompt failed: %{public}s', JSON.stringify(err));
+      const failureText = formatAiRequestError(this.appLanguage, err as Object);
+      this.aiResultText = failureText;
+      this.replaceAiMessage(
+        pendingMessageId,
+        createAiAssistantMessage(getAiActionLabel(this.appLanguage, 'custom'), failureText, pendingMessageId, false)
+      );
+    } finally {
+      this.aiBusy = false;
+    }
+  }
+
+  private async insertAiResult(messageId: string = this.aiActiveMessageId): Promise<void> {
+    const content = this.getAiMessageContentById(messageId);
+    if (!content) {
+      return;
+    }
+    this.selectAiMessage(messageId);
+    try {
+      await insertWorkspaceAiTextAtCursor(this.editorController, this.isEditorReady, content);
+      await this.refreshAiContext();
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'insertAiResult failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  private async replaceSelectionWithAiResult(messageId: string = this.aiActiveMessageId): Promise<void> {
+    const content = this.getAiMessageContentById(messageId);
+    if (!content || !this.aiCanReplaceSelection) {
+      return;
+    }
+    this.selectAiMessage(messageId);
+    try {
+      await replaceWorkspaceAiSelection(this.editorController, this.isEditorReady, content);
+      await this.refreshAiContext();
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'replaceSelectionWithAiResult failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  private async appendAiResultToDocument(messageId: string = this.aiActiveMessageId): Promise<void> {
+    const content = this.getAiMessageContentById(messageId);
+    if (!content) {
+      return;
+    }
+    this.selectAiMessage(messageId);
+    try {
+      await appendWorkspaceAiTextToDocument(this.editorController, this.isEditorReady, '\n\n' + content);
+      await this.refreshAiContext();
+    } catch (err) {
+      hilog.warn(DOMAIN, TAG, 'appendAiResultToDocument failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
   private rebuildExplorerTree(): void {
     if (!this.filesDir) {
       return;
@@ -696,21 +1398,28 @@ struct Index {
     this.settingsVisible = false;
   }
 
+  private changeLanguage(lang: string): void {
+    const normalized = normalizeAppLanguage(lang);
+    if (this.appLanguage === normalized) {
+      return;
+    }
+    this.appLanguage = normalized;
+    this.aiActions = createAiPanelActions(normalized);
+    this.fileAccessUi = getFileAccessUiConfig(this.runtimeDeviceType, this.appLanguage);
+    this.aiAutoSyncHint = getAiPanelAutoSyncHint(this.appLanguage, this.aiVisible);
+    this.persistWorkspacePreferences();
+    if (this.aiVisible) {
+      void this.refreshAiContext();
+    }
+  }
+
   private getActiveFileName(): string {
     return this.activeTabIndex >= 0 && this.activeTabIndex < this.openFiles.length ?
       this.openFiles[this.activeTabIndex].name : '';
   }
 
   private getActiveFileOriginStatus(): string {
-    return resolveActiveFileOriginStatus(this.openFiles, this.activeTabIndex);
-  }
-
-  private shouldUseImportedCopyActions(): boolean {
-    return resolveShouldUseImportedCopyActions(
-      this.runtimeDeviceType,
-      this.openFiles,
-      this.activeTabIndex
-    );
+    return resolveActiveFileOriginStatus(this.openFiles, this.activeTabIndex, this.appLanguage);
   }
 
   private getCurrentFileMenuSaveLabel(): string {
@@ -718,7 +1427,8 @@ struct Index {
       this.fileAccessUi,
       this.runtimeDeviceType,
       this.openFiles,
-      this.activeTabIndex
+      this.activeTabIndex,
+      this.appLanguage
     );
   }
 
@@ -774,10 +1484,6 @@ struct Index {
     }
   }
 
-  private toggleThemeFromStatusBar(): void {
-    this.switchTheme(this.currentTheme === 'light' ? 'dark' : 'light');
-  }
-
   private runSearchCommand(type: string, query?: string, replaceText?: string): void {
     const command = createSearchCommand(type, query, replaceText);
     syncWorkspaceSearchCommand(this.editorController, this.isEditorReady, JSON.stringify(command));
@@ -825,7 +1531,6 @@ struct Index {
   }
 
   private closeTopMenuOverlay(): void {
-    this.closeFileRecentMenu();
     this.applyMenuState(createClearedMenuState(this.menuOffsetX));
   }
 
@@ -941,25 +1646,6 @@ struct Index {
     this.openMenu = state.openMenu;
     this.hoveredItem = state.hoveredItem;
     this.menuOffsetX = state.menuOffsetX;
-    if (state.openMenu !== 'file') {
-      this.fileRecentMenuOpen = false;
-    } else if (state.hoveredItem !== 'file_recent_menu' && !state.hoveredItem.startsWith('file_recent_')) {
-      this.fileRecentMenuOpen = false;
-    }
-  }
-
-  private toggleFileRecentMenu(): void {
-    this.fileRecentMenuOpen = !this.fileRecentMenuOpen;
-    this.hoveredItem = 'file_recent_menu';
-  }
-
-  private showFileRecentMenu(): void {
-    this.fileRecentMenuOpen = true;
-    this.hoveredItem = 'file_recent_menu';
-  }
-
-  private closeFileRecentMenu(): void {
-    this.fileRecentMenuOpen = false;
   }
 
   private applyTreeContextState(state: TreeContextOverlayState): void {
@@ -987,64 +1673,11 @@ struct Index {
   }
 
   private async openFilePicker() {
-    try {
-      const uris = await pickDocumentUris(50);
-      if (!uris || uris.length === 0) {
-        return;
-      }
-      if (this.runtimeDeviceType !== RuntimeDeviceType.TWO_IN_ONE && !this.skipImportCopyNotice) {
-        this.openImportCopyNotice(uris);
-        return;
-      }
-      await this.openPickedFiles(uris);
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'Open file failed: %{public}s', JSON.stringify(err));
-    }
+    await this.fileController.openFilePicker();
   }
 
   private async continueImportCopyOpen(): Promise<void> {
-    const uris = [...this.pendingImportUris];
-    this.closeImportCopyNotice();
-    this.persistWorkspacePreferences();
-    await this.openPickedFiles(uris);
-  }
-
-  private async openPickedFiles(uris: string[]): Promise<void> {
-    for (const uri of uris) {
-      if (!uri) {
-        continue;
-      }
-      if (this.runtimeDeviceType === RuntimeDeviceType.TWO_IN_ONE) {
-        const existIdx = findOpenFileIndex(this.openFiles, uri);
-        if (existIdx >= 0) {
-          this.switchTab(existIdx);
-          this.rememberFile(this.openFiles[existIdx]);
-          continue;
-        }
-        const state = this.buildSessionState();
-        appendAndActivateOpenFile(state, this.applyImportedMetadata(await loadOpenFile(uri)));
-        this.applySessionState(state);
-        this.rememberExplorerFile(uri);
-        continue;
-      }
-
-      const imported = await importExternalFileToWorkspace(this.filesDir, uri, this.importedFileLinks);
-      const existIdx = findOpenFileIndex(this.openFiles, imported.file.uri);
-      if (existIdx >= 0) {
-        this.switchTab(existIdx);
-        this.rememberFile(this.openFiles[existIdx]);
-      } else {
-        const state = this.buildSessionState();
-        appendAndActivateOpenFile(state, imported.file);
-        this.applySessionState(state);
-      }
-      this.rememberImportedFileLink(imported.link.copyUri, imported.link.sourceUri, imported.link.sourceName);
-    }
-    this.syncExplorerWithOpenFiles();
-    this.refreshActiveWorkspaceView();
-    if (this.activeTabIndex >= 0 && this.activeTabIndex < this.openFiles.length) {
-      this.rememberFile(this.openFiles[this.activeTabIndex]);
-    }
+    await this.fileController.continueImportCopyOpen();
   }
 
   private rememberExplorerFile(uri: string): void {
@@ -1108,36 +1741,6 @@ struct Index {
     }
   }
 
-  private async openRecentFile(index: number) {
-    if (index < 0 || index >= this.recentFiles.length) {
-      return;
-    }
-    const item = this.recentFiles[index];
-    if (!item || !item.uri) {
-      return;
-    }
-    const existIdx = findOpenFileIndex(this.openFiles, item.uri);
-    if (existIdx >= 0) {
-      this.switchTab(existIdx);
-      this.rememberFile(this.openFiles[existIdx]);
-      return;
-    }
-    try {
-      const state = this.buildSessionState();
-      appendAndActivateOpenFile(state, this.applyImportedMetadata(await loadOpenFile(item.uri, item.name)));
-      this.applySessionState(state);
-      this.rememberExplorerFile(item.uri);
-      this.syncExplorerWithOpenFiles();
-      this.refreshActiveWorkspaceView();
-      this.rememberFile(this.openFiles[this.activeTabIndex]);
-    } catch (err) {
-      this.recentFiles = this.recentFiles.filter((_: RecentFileItem, i: number) => i !== index);
-      this.removeExplorerFileByUri(item.uri);
-      this.persistWorkspacePreferences();
-      hilog.error(DOMAIN, TAG, 'Open recent failed: %{public}s', JSON.stringify(err));
-    }
-  }
-
   // ---------- tab management ----------
 
   private switchTab(index: number) {
@@ -1152,7 +1755,14 @@ struct Index {
 
   private requestCloseTab(index: number) {
     const handlers = new TabCloseRequestHandlers();
-    handlers.showUnsavedDialog = showUnsavedTabDialog;
+    handlers.showUnsavedDialog = (
+      fileName: string,
+      onSave: () => void,
+      onDontSave: () => void,
+      onCancel?: () => void
+    ): void => {
+      showUnsavedTabDialog(this.appLanguage, fileName, onSave, onDontSave, onCancel);
+    };
     handlers.saveFileAt = (tabIndex: number): Promise<boolean> => this.saveFileAt(tabIndex);
     handlers.closeTabAt = (tabIndex: number): void => this.closeTab(tabIndex);
     requestTabClose(this.openFiles, index, handlers);
@@ -1176,219 +1786,34 @@ struct Index {
   }
 
   private async saveFileAt(index: number): Promise<boolean> {
-    if (index < 0 || index >= this.openFiles.length) {
-      return false;
-    }
-    const f = this.openFiles[index];
-    const content = getFileContentForSave(this.buildSessionState(), index);
-    try {
-      if (f.uri) {
-        saveDocument(f.uri, content);
-        this.openFiles = markOpenFileSaved(this.openFiles, index, content);
-        if (this.openFiles[index].fileOrigin === 'imported-copy') {
-          this.openFiles[index].originalSyncState = 'stale';
-        }
-        this.updateWorkspaceTabs();
-        this.updateWorkspaceLayout();
-        this.rememberFile(this.openFiles[index]);
-        return true;
-      } else {
-        const savedUri = await saveDocumentAs(f.name || 'document.md', content);
-        if (savedUri) {
-          this.openFiles = updateOpenFileAfterSaveAs(this.openFiles, index, savedUri, getFileName(savedUri), content);
-          this.updateWorkspaceTabs();
-          this.rememberFile(this.openFiles[index]);
-          this.rememberExplorerFile(savedUri);
-          this.refreshTree();
-          return true;
-        }
-      }
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'Save failed: %{public}s', JSON.stringify(err));
-    }
-    return false;
-  }
-
-  private async saveFileBackToOriginalAt(index: number): Promise<boolean> {
-    if (index < 0 || index >= this.openFiles.length) {
-      return false;
-    }
-    const file = this.openFiles[index];
-    const content = getFileContentForSave(this.buildSessionState(), index);
-    try {
-      if (this.runtimeDeviceType !== RuntimeDeviceType.TWO_IN_ONE && file.fileOrigin === 'imported-copy') {
-        if (!this.saveImportedCopyIfNeeded(index, content)) {
-          return false;
-        }
-        const saveResult = await saveImportedFileBackToOriginal(
-          file,
-          content,
-          async (defaultFileName: string, body: string): Promise<string> => await saveDocumentAs(defaultFileName, body)
-        );
-        if (saveResult.status === 'saved' && saveResult.targetUri) {
-          this.openFiles[index].content = content;
-          this.openFiles[index].isModified = false;
-          this.openFiles[index].originalSourceUri = saveResult.targetUri;
-          this.markImportedFileSyncState(index, 'synced');
-          this.rememberImportedFileLink(file.uri, saveResult.targetUri, file.name);
-          this.rememberFile(this.openFiles[index]);
-          return true;
-        }
-        if (saveResult.status === 'cancelled') {
-          return false;
-        }
-        showSaveBackToOriginalFailedDialog();
-        return false;
-      }
-      return await this.saveFileAt(index);
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'Save back to original failed: %{public}s', JSON.stringify(err));
-      showSaveBackToOriginalFailedDialog();
-      return false;
-    }
+    return await this.fileController.saveFileAt(index);
   }
 
   private async saveFileAsAt(index: number): Promise<boolean> {
-    if (index < 0 || index >= this.openFiles.length) {
-      return false;
-    }
-    const file = this.openFiles[index];
-    const content = getFileContentForSave(this.buildSessionState(), index);
-    try {
-      if (this.runtimeDeviceType !== RuntimeDeviceType.TWO_IN_ONE && file.fileOrigin === 'imported-copy') {
-        if (!this.saveImportedCopyIfNeeded(index, content)) {
-          return false;
-        }
-        const savedUri = await saveDocumentAs(file.name || 'document.md', content);
-        if (!savedUri) {
-          return false;
-        }
-        this.openFiles[index].content = content;
-        this.openFiles[index].isModified = false;
-        this.markImportedFileSyncState(index, 'synced');
-        this.rememberFile(this.openFiles[index]);
-        return true;
-      }
-      const savedUri = await saveDocumentAs(file.name || 'document.md', content);
-      if (!savedUri) {
-        return false;
-      }
-      const isWorkspaceLinkedFile = this.runtimeDeviceType !== RuntimeDeviceType.TWO_IN_ONE &&
-        file.fileOrigin === 'linked-file' &&
-        !!file.uri &&
-        file.uri.startsWith(this.filesDir + '/');
-      if (isWorkspaceLinkedFile) {
-        saveDocument(file.uri, content);
-        this.openFiles = markOpenFileSaved(this.openFiles, index, content);
-        if (savedUri.startsWith(this.filesDir + '/')) {
-          this.openFiles = updateOpenFileAfterSaveAs(this.openFiles, index, savedUri, getFileName(savedUri), content);
-          this.refreshActiveWorkspaceView();
-          this.refreshTree();
-          this.rememberFile(this.openFiles[index]);
-        } else {
-          this.refreshActiveWorkspaceView();
-          this.rememberFile(this.openFiles[index]);
-        }
-        return true;
-      }
-      this.openFiles = updateOpenFileAfterSaveAs(this.openFiles, index, savedUri, getFileName(savedUri), content);
-      this.refreshActiveWorkspaceView();
-      if (savedUri.startsWith(this.filesDir + '/')) {
-        this.refreshTree();
-        this.rememberFile(this.openFiles[index]);
-      } else {
-        this.rememberFile(file);
-      }
-      return true;
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'Save As failed: %{public}s', JSON.stringify(err));
-      return false;
-    }
-  }
-
-  private saveImportedCopyIfNeeded(index: number, content: string): boolean {
-    if (index < 0 || index >= this.openFiles.length) {
-      return false;
-    }
-    const file = this.openFiles[index];
-    if (file.fileOrigin !== 'imported-copy' || !file.uri) {
-      return true;
-    }
-    try {
-      saveDocument(file.uri, content);
-      this.openFiles = markOpenFileSaved(this.openFiles, index, content);
-      this.openFiles[index].originalSyncState = 'stale';
-      this.openFiles = [...this.openFiles];
-      this.updateWorkspaceTabs();
-      this.updateWorkspaceLayout();
-      return true;
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'Save imported copy failed: %{public}s', JSON.stringify(err));
-      return false;
-    }
-  }
-
-  private markImportedFileSyncState(index: number, syncState: string): void {
-    if (index < 0 || index >= this.openFiles.length) {
-      return;
-    }
-    this.openFiles[index].originalSyncState = syncState;
-    this.openFiles = [...this.openFiles];
-    this.updateWorkspaceTabs();
+    return await this.fileController.saveFileAsAt(index);
   }
 
   private async saveCurrentFile() {
-    await this.saveFileAt(this.activeTabIndex);
+    await this.fileController.saveCurrentFile();
   }
 
   private async saveCurrentFileToSecondaryTarget() {
-    await this.saveFileBackToOriginalAt(this.activeTabIndex);
+    await this.fileController.saveCurrentFileToSecondaryTarget();
   }
 
   private async exportCurrentPdf() {
-    if (this.activeTabIndex < 0 || this.activeTabIndex >= this.openFiles.length || !this.isEditorReady) {
-      return;
-    }
-
-    const activeFile = this.openFiles[this.activeTabIndex];
     try {
-      const context = getContext(this) as common.UIAbilityContext;
-      await printCurrentWebViewAsPdf(
-        this.editorController,
-        context,
-        activeFile.name,
-        this.currentContent,
-        this.pdfMarginVertical,
-        this.pdfMarginHorizontal,
-        this.pdfFontSize,
-        this.pdfLineHeight
-      );
+      await this.fileController.exportCurrentPdf();
     } catch (err) {
       hilog.error(DOMAIN, TAG, 'Export PDF failed: %{public}s', JSON.stringify(err));
+      showPdfExportFailedDialog(this.appLanguage, String(err));
     }
   }
 
   // ---------- new file ----------
 
-  private newFile() {
-    this.openNewFilePanel(this.filesDir);
-  }
-
   private createNewFileFromTemplate(option: NewFileTemplateOption): void {
-    try {
-      const state = this.buildSessionState();
-      appendAndActivateOpenFile(
-        state,
-        this.applyImportedMetadata(createUntitledDocument(this.newFileTargetDir || this.filesDir, option.fileName))
-      );
-      this.applySessionState(state);
-      this.closeNewFilePanel();
-      this.refreshActiveWorkspaceView();
-      this.rememberFile(this.openFiles[this.activeTabIndex]);
-      this.refreshTree();
-    } catch (err) {
-      hilog.error(DOMAIN, TAG, 'New file failed: %{public}s', JSON.stringify(err));
-    }
+    this.fileController.createNewFileFromTemplate(option);
   }
 
   private refreshTree() {
@@ -1413,11 +1838,11 @@ struct Index {
   private confirmDeleteNode(index: number) {
     const node = this.treeNodes[index];
     if (!node) return;
-    showDeleteNodeDialog(node.name, node.isDir, (): void => this.doDeleteNode(index), this.getDeleteNodeDetailMessage(node));
+    showDeleteNodeDialog(this.appLanguage, node.name, node.isDir, (): void => this.doDeleteNode(index), this.getDeleteNodeDetailMessage(node));
   }
 
   private getDeleteNodeDetailMessage(node: TreeNode): string {
-    return getMobileDeleteNodeDetailMessage(node, this.filesDir);
+    return getMobileDeleteNodeDetailMessage(node, this.filesDir, this.appLanguage);
   }
 
   private doDeleteNode(index: number) {
@@ -1492,6 +1917,7 @@ struct Index {
   fileMenuBuilder() {
     FileMenuBuilder(
       this.c(),
+      this.appLanguage,
       this.hoveredItem,
       (value: string) => { this.applyMenuState(createHoveredMenuState(this.openMenu, this.menuOffsetX, value)); },
       this.fileAccessUi.fileMenuOpenLabel,
@@ -1499,7 +1925,7 @@ struct Index {
       this.getCurrentFileMenuSecondarySaveLabel(),
       this.getCurrentFileMenuSecondarySaveShortcut(),
       this.fileAccessUi.fileMenuSaveAsLabel,
-      () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.newFile(); },
+      () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.openNewFilePanel(this.filesDir); },
       () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.openFilePicker(); },
       () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.saveCurrentFile(); },
       () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); this.saveCurrentFileToSecondaryTarget(); },
@@ -1512,6 +1938,7 @@ struct Index {
   editMenuBuilder() {
     EditMenuBuilder(
       this.c(),
+      this.appLanguage,
       this.hoveredItem,
       (value: string) => { this.applyMenuState(createHoveredMenuState(this.openMenu, this.menuOffsetX, value)); },
       () => { this.applyMenuState(createClearedMenuState(this.menuOffsetX)); },
@@ -1528,6 +1955,7 @@ struct Index {
   viewMenuBuilder() {
     ViewMenuBuilder(
       this.c(),
+      this.appLanguage,
       this.hoveredItem,
       (value: string) => { this.applyMenuState(createHoveredMenuState(this.openMenu, this.menuOffsetX, value)); },
       () => {
@@ -1551,6 +1979,7 @@ struct Index {
   helpMenuBuilder() {
     HelpMenuBuilder(
       this.c(),
+      this.appLanguage,
       this.hoveredItem,
       (value: string) => { this.applyMenuState(createHoveredMenuState(this.openMenu, this.menuOffsetX, value)); },
       () => {
@@ -1558,8 +1987,7 @@ struct Index {
         this.openFileSavingHelpPanel();
       },
       () => {
-        this.applyMenuState(createClearedMenuState(this.menuOffsetX));
-        showAboutDialog();
+        this.openAboutPanel();
       }
     )
   }
@@ -1568,6 +1996,7 @@ struct Index {
   treeContextMenuBuilder() {
     TreeContextMenuBuilder(
       this.c(),
+      this.appLanguage,
       this.getMenuShadow(),
       this.hoveredItem,
       (value: string) => { this.applyMenuState(createHoveredMenuState(this.openMenu, this.menuOffsetX, value)); },
@@ -1607,7 +2036,7 @@ struct Index {
           .margin({ left: 10, right: 5 })
           .interpolation(ImageInterpolation.Medium)
 
-        Text('File')
+        Text(t(this.appLanguage, 'menu_file'))
           .fontSize(13)
           .fontColor(this.c().titleText)
           .padding({ left: 6, right: 10 })
@@ -1627,7 +2056,7 @@ struct Index {
             this.fileMenuX = newArea.position.x as number;
           })
 
-        Text('Edit')
+        Text(t(this.appLanguage, 'menu_edit'))
           .fontSize(13)
           .fontColor(this.c().titleText)
           .padding({ left: 10, right: 10 })
@@ -1647,7 +2076,7 @@ struct Index {
             this.editMenuX = newArea.position.x as number;
           })
 
-        Text('View')
+        Text(t(this.appLanguage, 'menu_view'))
           .fontSize(13)
           .fontColor(this.c().titleText)
           .padding({ left: 10, right: 10 })
@@ -1667,7 +2096,7 @@ struct Index {
             this.viewMenuX = newArea.position.x as number;
           })
 
-        Text('Help')
+        Text(t(this.appLanguage, 'menu_help'))
           .fontSize(13)
           .fontColor(this.c().titleText)
           .padding({ left: 10, right: 10 })
@@ -1701,6 +2130,7 @@ struct Index {
       .alignItems(VerticalAlign.Center)
 
       // ===== Main Content =====
+      Stack() {
       Row() {
         // --- Activity Bar ---
         Column() {
@@ -1732,6 +2162,23 @@ struct Index {
           .borderColor(this.searchVisible ? this.c().accent : Color.Transparent)
           .onClick(() => {
             this.toggleSearchFromActivity();
+          })
+
+          Column() {
+            Text('AI')
+              .fontSize(16)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.aiVisible ? this.c().foreground : this.c().secondary)
+              .fontFamily('monospace')
+          }
+          .width(48)
+          .height(48)
+          .justifyContent(FlexAlign.Center)
+          .alignItems(HorizontalAlign.Center)
+          .borderWidth({ left: 2 })
+          .borderColor(this.aiVisible ? this.c().accent : Color.Transparent)
+          .onClick(() => {
+            this.toggleAiPanelFromActivity();
           })
 
           Blank()
@@ -1783,14 +2230,15 @@ struct Index {
                 this.updateWorkspaceZoom();
                 this.updateWorkspaceEditorPreferences();
                 this.updateWorkspaceExplorer();
+                this.printWarmupController.schedule();
               })
 
             if (this.editorBooting) {
               Column() {
-                Text('Loading workspace...')
+                Text(t(this.appLanguage, 'loading_workspace'))
                   .fontSize(14)
                   .fontColor(this.c().secondary)
-                Text(this.activeTabIndex >= 0 && this.activeTabIndex < this.openFiles.length ? this.openFiles[this.activeTabIndex].name : 'Preparing file')
+                Text(this.activeTabIndex >= 0 && this.activeTabIndex < this.openFiles.length ? this.openFiles[this.activeTabIndex].name : t(this.appLanguage, 'preparing_file'))
                   .fontSize(12)
                   .fontColor(this.c().secondary)
                   .margin({ top: 6 })
@@ -1811,6 +2259,97 @@ struct Index {
         .layoutWeight(1)
         .height('100%')
         .backgroundColor(this.c().editor)
+
+        if (this.aiVisible) {
+          Stack() {
+            Column()
+              .width(1)
+              .height('100%')
+              .backgroundColor(this.aiPanelResizing ? this.c().accent : this.c().divider)
+          }
+          .width(10)
+          .height('100%')
+          .backgroundColor(this.aiPanelResizing ? this.c().hover : Color.Transparent)
+          .gesture(
+            PanGesture({ direction: PanDirection.Horizontal, distance: 1 })
+              .onActionStart(() => {
+                this.beginAiPanelResize();
+              })
+              .onActionUpdate((event) => {
+                this.updateAiPanelResize(event.offsetX);
+              })
+              .onActionEnd(() => {
+                this.finishAiPanelResize();
+              })
+              .onActionCancel(() => {
+                this.finishAiPanelResize();
+              })
+          )
+
+          AiPanel({
+            colors: this.c(),
+            appLanguage: this.appLanguage,
+            markdownFontSize: this.aiMarkdownFontSize,
+            title: getAiPanelTitle(this.appLanguage),
+            subtitle: getAiPanelSubtitle(this.appLanguage),
+            contextBadge: this.aiContextBadge,
+            autoSyncHint: this.aiAutoSyncHint,
+            selectionPreview: this.aiSelectionPreview,
+            emptyHint: getAiPanelEmptyHint(this.appLanguage),
+              busy: this.aiBusy,
+              runtimeDeviceType: this.runtimeDeviceType,
+              actions: this.aiActions,
+              sessions: this.aiSessions,
+              activeSessionId: this.aiActiveSessionId,
+              messages: this.aiMessages,
+              renderVersion: this.aiMessageRenderVersion,
+              activeMessageId: this.aiActiveMessageId,
+              canReplaceSelection: this.aiCanReplaceSelection,
+            inputText: this.aiInputText,
+            inputPlaceholder: getAiPanelInputPlaceholder(this.appLanguage),
+            preferredWidth: this.aiPanelWidth,
+            sessionManagerVisible: this.aiSessionManagerVisible,
+              onRunAction: (id: string) => { void this.runAiAction(id); },
+            onSelectMessage: (id: string) => { this.selectAiMessage(id); },
+            onInsertMessage: (id: string) => { void this.insertAiResult(id); },
+            onReplaceMessage: (id: string) => { void this.replaceSelectionWithAiResult(id); },
+              onAppendMessage: (id: string) => { void this.appendAiResultToDocument(id); },
+              onInputChange: (value: string) => { this.aiInputText = value; },
+              onSendInput: () => { void this.runAiInputPrompt(); },
+              onSelectSession: (id: string) => { this.switchAiSession(id); },
+              onNewSession: () => { this.createNewAiSession(); },
+              onDeleteSession: (id: string) => { this.deleteAiSession(id); },
+              onOpenSessionManager: () => { this.openAiSessionManager(); },
+              onCloseSessionManager: () => { this.closeAiSessionManager(); },
+              onClose: () => { this.closeAiPanel(); }
+            })
+        }
+      }
+      .width('100%')
+      .height('100%')
+      .backgroundColor(this.c().editor)
+      .onAreaChange((_old: Area, newArea: Area) => {
+        this.workspaceBodyWidth = Number(newArea.width);
+      })
+
+      if (this.aiVisible && this.aiPanelResizing) {
+        Column()
+          .width(2)
+          .height('100%')
+          .backgroundColor(this.c().accent)
+          .position({ x: this.getAiResizePreviewLineX(), y: 0 })
+          .hitTestBehavior(HitTestMode.None)
+      }
+
+      if (this.aiPanelExpansionMaskVisible) {
+        Column()
+          .width(this.aiPanelExpansionMaskWidth)
+          .height('100%')
+          .backgroundColor(this.c().editor)
+          .position({ x: Math.max(48, this.workspaceBodyWidth - this.aiPanelExpansionMaskWidth), y: 0 })
+          .hitTestBehavior(HitTestMode.None)
+      }
+
       }
       .width('100%')
       .layoutWeight(1)
@@ -1818,7 +2357,7 @@ struct Index {
 
       // ===== Status Bar =====
       Row() {
-        Text(this.getActiveFileOriginStatus() ? `\u2630 ${this.getActiveFileOriginStatus()}` : '\u2630 MarkFlow')
+        Text(this.getActiveFileOriginStatus() ? `\u2630 ${this.getActiveFileOriginStatus()}` : `\u2630 ${t(this.appLanguage, 'status_default')}`)
           .fontSize(12)
           .fontColor(Color.White)
           .padding({ left: 10 })
@@ -1835,7 +2374,7 @@ struct Index {
               this.adjustWorkspaceZoom(-4);
             })
 
-          Text(`Zoom ${this.workspaceZoom}%`)
+          Text(`${t(this.appLanguage, 'status_zoom')} ${this.workspaceZoom}%`)
             .fontSize(12)
             .fontColor(Color.White)
             .padding({ left: 4, right: 4 })
@@ -1856,12 +2395,12 @@ struct Index {
         .alignItems(VerticalAlign.Center)
         .padding({ right: 10 })
 
-        Text(this.currentTheme === 'light' ? '\u263E Dark' : '\u2600 Light')
+        Text(this.currentTheme === 'light' ? `\u263E ${t(this.appLanguage, 'status_switch_to_dark')}` : `\u2600 ${t(this.appLanguage, 'status_switch_to_light')}`)
           .fontSize(12)
           .fontColor(Color.White)
           .padding({ right: 10 })
           .onClick(() => {
-            this.toggleThemeFromStatusBar();
+            this.switchTheme(this.currentTheme === 'light' ? 'dark' : 'light');
           })
       }
       .width('100%')
@@ -1877,6 +2416,11 @@ struct Index {
         SettingsPanel({
           colors: this.c(),
           currentTheme: this.currentTheme,
+          appLanguage: this.appLanguage,
+          aiBaseUrl: this.aiBaseUrl,
+          aiModel: this.aiModel,
+          aiApiKey: this.aiApiKey,
+          aiMarkdownFontSize: this.aiMarkdownFontSize,
           workspaceZoom: this.workspaceZoom,
           editorFontSize: this.editorFontSize,
           editorLineHeight: this.editorLineHeight,
@@ -1887,6 +2431,21 @@ struct Index {
           onClose: () => { this.closeSettings(); },
           onUseLightTheme: () => { this.switchTheme('light'); },
           onUseDarkTheme: () => { this.switchTheme('dark'); },
+          onLanguageChange: (lang: string) => { this.changeLanguage(lang); },
+          onAiBaseUrlChange: (value: string) => {
+            this.aiBaseUrl = value;
+            this.persistWorkspacePreferences();
+          },
+          onAiModelChange: (value: string) => {
+            this.aiModel = value;
+            this.persistWorkspacePreferences();
+          },
+          onAiApiKeyChange: (value: string) => {
+            this.aiApiKey = value;
+            this.persistWorkspacePreferences();
+          },
+          onAiMarkdownFontSizeDown: () => { this.adjustAiMarkdownFontSize(-1); },
+          onAiMarkdownFontSizeUp: () => { this.adjustAiMarkdownFontSize(1); },
           onZoomDown: () => { this.adjustWorkspaceZoom(-4); },
           onZoomUp: () => { this.adjustWorkspaceZoom(4); },
           onFontSizeDown: () => { this.adjustEditorFontSize(-1); },
@@ -1917,8 +2476,9 @@ struct Index {
       Column() {
         NewFilePanel({
           colors: this.c(),
-          title: 'New File',
-          options: this.newFileOptions,
+          appLanguage: this.appLanguage,
+          title: t(this.appLanguage, 'new_file_title'),
+          options: getNewFileTemplateOptions(this.appLanguage),
           onSelect: (option: NewFileTemplateOption) => { this.createNewFileFromTemplate(option); },
           onClose: () => { this.closeNewFilePanel(); }
         })
@@ -1933,6 +2493,7 @@ struct Index {
     if (this.searchVisible) {
       WorkspaceSearchOverlayBuilder(
         this.c(),
+        this.appLanguage,
         this.searchQuery,
         this.searchReplaceText,
         this.searchMatchCount,
@@ -1951,10 +2512,12 @@ struct Index {
       Column() {
         FileSavingHelpPanel({
           colors: this.c(),
+          appLanguage: this.appLanguage,
           title: this.fileAccessUi.firstLaunchTitle,
           sections: this.fileAccessUi.helpSections,
           showClose: false,
           showFooter: true,
+          primaryLabel: t(this.appLanguage, 'notice_continue'),
           skipChecked: this.skipFirstLaunchFileModeNotice,
           onToggleSkip: (): void => { this.toggleSkipFileModeNotice(); },
           onContinue: (): void => { this.dismissFileModeNotice(); }
@@ -1972,13 +2535,12 @@ struct Index {
       Column() {
         FileModeNoticePanel({
           colors: this.c(),
-          title: 'Imported Copy',
-          message: 'This file will be imported into MarkFlow workspace.\n\n' +
-            'Edits are saved to the imported copy, not the original file.\n' +
-            'Use "Save Back to Original..." if you want to overwrite the source file.',
+          appLanguage: this.appLanguage,
+          title: t(this.appLanguage, 'imported_copy_title'),
+          message: getImportCopyNoticeMessage(this.appLanguage),
           skipChecked: this.skipImportCopyNotice,
-          primaryLabel: 'Continue',
-          secondaryLabel: 'Cancel',
+          primaryLabel: t(this.appLanguage, 'notice_continue'),
+          secondaryLabel: t(this.appLanguage, 'notice_cancel'),
           onToggleSkip: (): void => { this.toggleSkipImportCopyNotice(); },
           onContinue: (): void => { void this.continueImportCopyOpen(); },
           onCancel: (): void => {
@@ -1999,6 +2561,7 @@ struct Index {
       Column() {
         FileSavingHelpPanel({
           colors: this.c(),
+          appLanguage: this.appLanguage,
           title: this.fileAccessUi.helpTitle,
           sections: this.fileAccessUi.helpSections,
           onClose: (): void => { this.closeFileSavingHelpPanel(); }
@@ -2012,6 +2575,22 @@ struct Index {
       .zIndex(902)
     }
 
+    if (this.aboutPanelVisible) {
+      Column() {
+        AboutPanel({
+          colors: this.c(),
+          appLanguage: this.appLanguage,
+          onClose: (): void => { this.closeAboutPanel(); }
+        })
+      }
+      .width('100%')
+      .height('100%')
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center)
+      .backgroundColor('#80000000')
+      .zIndex(903)
+    }
+
     // ===== Floating Menu Overlay =====
     if (this.openMenu !== '') {
       // Click-away layer
@@ -2019,7 +2598,6 @@ struct Index {
         .width('100%')
         .height('100%')
         .onClick(() => {
-          this.closeFileRecentMenu();
           this.applyMenuState(createClearedMenuState(this.menuOffsetX));
         })
 

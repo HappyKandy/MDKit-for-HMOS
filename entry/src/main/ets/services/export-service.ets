@@ -1,6 +1,7 @@
 import { webview } from '@kit.ArkWeb';
 import { common } from '@kit.AbilityKit';
 import { print } from '@kit.BasicServicesKit';
+import { picker, fileIo as fs } from '@kit.CoreFileKit';
 import { escapeJs } from '../helpers/editor-helpers';
 
 function stripMarkdownExtension(fileName: string): string {
@@ -134,6 +135,10 @@ function delay(ms: number): Promise<void> {
   });
 }
 
+function mmToInches(mm: number): number {
+  return mm / 25.4;
+}
+
 export async function printCurrentWebViewAsPdf(
   webController: webview.WebviewController,
   context: common.Context,
@@ -186,6 +191,82 @@ export async function printCurrentWebViewAsPdf(
     printTask.on('fail', (): void => { void restoreExportView(); });
     printTask.on('cancel', (): void => { void restoreExportView(); });
     printTask.on('block', (): void => { void restoreExportView(); });
+  } catch (err) {
+    await restoreExportView();
+    throw new Error(JSON.stringify(err));
+  }
+}
+
+export async function exportWebViewAsPdfFile(
+  webController: webview.WebviewController,
+  context: common.Context,
+  documentName: string,
+  markdownContent: string,
+  pdfMarginVertical: number,
+  pdfMarginHorizontal: number,
+  pdfFontSize: number,
+  pdfLineHeight: number
+): Promise<void> {
+  const escapedContent = escapeJs(markdownContent);
+  let restoreDone = false;
+
+  const restoreExportView = async (): Promise<void> => {
+    if (restoreDone) {
+      return;
+    }
+    restoreDone = true;
+    try {
+      await webController.runJavaScript('window.endPdfExport()');
+    } catch (_) {
+    }
+  };
+
+  const jobName = getDefaultPdfFileName(documentName);
+
+  try {
+    await webController.runJavaScript('window.endPdfExport()');
+    await webController.runJavaScript(
+      `window.setPdfExportPreferences(${pdfMarginVertical}, ${pdfMarginHorizontal}, ${pdfFontSize}, ${pdfLineHeight})`
+    );
+    if (isMarkdownFileName(documentName)) {
+      await webController.runJavaScript(`window.beginPdfExport(\`${escapedContent}\`)`);
+    } else {
+      const language = resolveExportCodeLanguage(documentName);
+      await webController.runJavaScript(
+        `window.beginPdfCodeExport(\`${escapeJs(documentName)}\`, \`${escapedContent}\`, \`${escapeJs(language)}\`)`
+      );
+    }
+    await delay(120);
+
+    const pdfConfig: webview.PdfConfiguration = {
+      width: 8.27,
+      height: 11.69,
+      marginTop: mmToInches(pdfMarginVertical),
+      marginBottom: mmToInches(pdfMarginVertical),
+      marginLeft: mmToInches(pdfMarginHorizontal),
+      marginRight: mmToInches(pdfMarginHorizontal),
+      shouldPrintBackground: true
+    };
+
+    const pdfData: webview.PdfData = await webController.createPdf(pdfConfig);
+    const pdfBuffer: Uint8Array = pdfData.pdfArrayBuffer();
+
+    const saveOpts = new picker.DocumentSaveOptions();
+    saveOpts.newFileNames = [jobName];
+    const docPicker = new picker.DocumentViewPicker();
+    const uris = await docPicker.save(saveOpts);
+
+    if (uris && uris.length > 0) {
+      const publicFile = fs.openSync(uris[0], fs.OpenMode.WRITE_ONLY | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+      const pdfBytes = pdfBuffer.buffer.slice(
+        pdfBuffer.byteOffset,
+        pdfBuffer.byteOffset + pdfBuffer.byteLength
+      ) as ArrayBuffer;
+      fs.writeSync(publicFile.fd, pdfBytes);
+      fs.closeSync(publicFile);
+    }
+
+    await restoreExportView();
   } catch (err) {
     await restoreExportView();
     throw new Error(JSON.stringify(err));

@@ -1,4 +1,5 @@
 import { ColorScheme, MenuShadow } from '../models/ui-models';
+import { t } from '../services/localization-service';
 
 @Builder
 function TreeMenuItemBuilder(
@@ -28,6 +29,7 @@ function TreeMenuItemBuilder(
 @Builder
 export function TreeContextMenuBuilder(
   colors: ColorScheme,
+  appLanguage: string,
   shadow: MenuShadow,
   hoveredItem: string,
   onHoverChange: (value: string) => void,
@@ -41,19 +43,19 @@ export function TreeContextMenuBuilder(
 ) {
   Column() {
     if (showCreateItems) {
-      TreeMenuItemBuilder('New File', 'ctx_newfile', hoveredItem, colors, colors.foreground, onHoverChange, onNewFile)
-      TreeMenuItemBuilder('New Folder', 'ctx_newfolder', hoveredItem, colors, colors.foreground, onHoverChange, onNewFolder)
+      TreeMenuItemBuilder(t(appLanguage, 'context_new_file'), 'ctx_newfile', hoveredItem, colors, colors.foreground, onHoverChange, onNewFile)
+      TreeMenuItemBuilder(t(appLanguage, 'context_new_folder'), 'ctx_newfolder', hoveredItem, colors, colors.foreground, onHoverChange, onNewFolder)
       Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
     }
 
-    TreeMenuItemBuilder('Copy', 'ctx_copy', hoveredItem, colors, colors.foreground, onHoverChange, onCopy)
+    TreeMenuItemBuilder(t(appLanguage, 'context_copy'), 'ctx_copy', hoveredItem, colors, colors.foreground, onHoverChange, onCopy)
 
     if (showPasteItem) {
-      TreeMenuItemBuilder('Paste', 'ctx_paste', hoveredItem, colors, colors.foreground, onHoverChange, onPaste)
+      TreeMenuItemBuilder(t(appLanguage, 'context_paste'), 'ctx_paste', hoveredItem, colors, colors.foreground, onHoverChange, onPaste)
     }
 
     Divider().color(colors.divider).margin({ top: 4, bottom: 4, left: 8, right: 8 })
-    TreeMenuItemBuilder('Delete', 'ctx_delete', hoveredItem, colors, '#F44747', onHoverChange, onDelete)
+    TreeMenuItemBuilder(t(appLanguage, 'context_delete'), 'ctx_delete', hoveredItem, colors, '#F44747', onHoverChange, onDelete)
   }
   .width(200)
   .padding({ top: 4, bottom: 4 })

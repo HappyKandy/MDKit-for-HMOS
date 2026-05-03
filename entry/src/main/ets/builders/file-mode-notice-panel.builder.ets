@@ -1,8 +1,10 @@
 import { ColorScheme } from '../models/ui-models';
+import { t } from '../services/localization-service';
 
 @Component
 export struct FileModeNoticePanel {
   colors: ColorScheme = new ColorScheme();
+  @Prop appLanguage: string = 'en';
   @Prop title: string = '';
   @Prop message: string = '';
   @Prop skipChecked: boolean = false;
@@ -34,7 +36,7 @@ export struct FileModeNoticePanel {
           Text(this.skipChecked ? '[x]' : '[ ]')
             .fontSize(13)
             .fontColor(this.colors.foreground)
-          Text("Don't show this again")
+          Text(t(this.appLanguage, 'notice_dont_show_again'))
             .fontSize(13)
             .fontColor(this.colors.foreground)
             .margin({ left: 8 })

@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { decodeDisplayName, getFileName } from '../helpers/path-helpers';
-import { OpenFile, RecentFileItem, RecentWorkspaceItem, WorkspacePreferencesState } from '../models/editor-models';
+import { OpenFile, RecentFileItem, RecentWorkspaceItem, StoredAiChatMessage, StoredAiChatSession, WorkspacePreferencesState } from '../models/editor-models';
 import { ImportedFileLink } from '../models/imported-file-models';
 import {
   PDF_EXPORT_DEFAULT_FONT_SIZE,
@@ -10,9 +10,19 @@ import {
   PDF_EXPORT_DEFAULT_MARGIN_VERTICAL
 } from '../models/pdf-export-models';
 import { normalizeImportedFileLinks } from './imported-file-link-service';
+import { normalizeAppLanguage } from './localization-service';
 
 const STORE_NAME = 'mdkit_workspace_preferences';
 const KEY_THEME = 'currentTheme';
+const KEY_APP_LANGUAGE = 'appLanguage';
+const KEY_AI_BASE_URL = 'aiBaseUrl';
+const KEY_AI_API_KEY = 'aiApiKey';
+const KEY_AI_MODEL = 'aiModel';
+const KEY_AI_MARKDOWN_FONT_SIZE = 'aiMarkdownFontSize';
+const KEY_AI_CHAT_SESSIONS = 'aiChatSessions';
+const KEY_AI_ACTIVE_SESSION_ID = 'aiActiveSessionId';
+const KEY_AI_CHAT_MESSAGES = 'aiChatMessages';
+const KEY_AI_ACTIVE_MESSAGE_ID = 'aiActiveMessageId';
 const KEY_THEME_DEFAULT_MIGRATION = 'themeDefaultMigration20260422';
 const KEY_TREE_VISIBLE = 'treeVisible';
 const KEY_TREE_WIDTH = 'treeWidth';
@@ -35,6 +45,8 @@ const KEY_SKIP_FIRST_LAUNCH_FILE_MODE_NOTICE = 'skipFirstLaunchFileModeNotice';
 const KEY_SKIP_IMPORT_COPY_NOTICE = 'skipImportCopyNotice';
 const MAX_RECENT_FILES = 8;
 const MAX_RECENT_WORKSPACES = 8;
+const MAX_AI_CHAT_MESSAGES = 40;
+const MAX_AI_CHAT_SESSIONS = 12;
 
 function clampNumber(value: number, min: number, max: number, fallback: number): number {
   if (isNaN(value)) {
@@ -192,6 +204,61 @@ function parseImportedFileLinks(raw: string): ImportedFileLink[] {
   }
 }
 
+function parseAiChatMessages(raw: string): StoredAiChatMessage[] {
+  try {
+    const parsed = JSON.parse(raw) as StoredAiChatMessage[];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    const normalized: StoredAiChatMessage[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item.id !== 'string' || !item.id) {
+        continue;
+      }
+      const next = new StoredAiChatMessage();
+      next.id = item.id;
+      next.role = item.role === 'user' ? 'user' : 'assistant';
+      next.title = typeof item.title === 'string' ? item.title : '';
+      next.content = typeof item.content === 'string' ? item.content : '';
+      next.writable = typeof item.writable === 'boolean' ? item.writable : false;
+      normalized.push(next);
+      if (normalized.length >= MAX_AI_CHAT_MESSAGES) {
+        break;
+      }
+    }
+    return normalized;
+  } catch (_) {
+    return [];
+  }
+}
+
+function parseAiChatSessions(raw: string): StoredAiChatSession[] {
+  try {
+    const parsed = JSON.parse(raw) as StoredAiChatSession[];
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+    const normalized: StoredAiChatSession[] = [];
+    for (const item of parsed) {
+      if (!item || typeof item.id !== 'string' || !item.id) {
+        continue;
+      }
+      const next = new StoredAiChatSession();
+      next.id = item.id;
+      next.title = typeof item.title === 'string' ? item.title : '';
+      next.updatedAt = typeof item.updatedAt === 'number' ? item.updatedAt : 0;
+      next.messages = parseAiChatMessages(JSON.stringify(item.messages || []));
+      normalized.push(next);
+      if (normalized.length >= MAX_AI_CHAT_SESSIONS) {
+        break;
+      }
+    }
+    return normalized;
+  } catch (_) {
+    return [];
+  }
+}
+
 export function loadWorkspacePreferences(context: common.Context): WorkspacePreferencesState {
   const state = new WorkspacePreferencesState();
   try {
@@ -206,6 +273,20 @@ export function loadWorkspacePreferences(context: common.Context): WorkspacePref
       store.putSync(KEY_THEME_DEFAULT_MIGRATION, true);
       store.flushSync();
     }
+    state.appLanguage = normalizeAppLanguage(valueAsString(store.getSync(KEY_APP_LANGUAGE, state.appLanguage), state.appLanguage));
+    state.aiBaseUrl = valueAsString(store.getSync(KEY_AI_BASE_URL, state.aiBaseUrl), state.aiBaseUrl);
+    state.aiApiKey = valueAsString(store.getSync(KEY_AI_API_KEY, state.aiApiKey), state.aiApiKey);
+    state.aiModel = valueAsString(store.getSync(KEY_AI_MODEL, state.aiModel), state.aiModel);
+    state.aiMarkdownFontSize = clampNumber(
+      valueAsNumber(store.getSync(KEY_AI_MARKDOWN_FONT_SIZE, state.aiMarkdownFontSize), state.aiMarkdownFontSize),
+      9,
+      24,
+      state.aiMarkdownFontSize
+    );
+    state.aiChatSessions = parseAiChatSessions(valueAsString(store.getSync(KEY_AI_CHAT_SESSIONS, '[]'), '[]'));
+    state.aiActiveSessionId = valueAsString(store.getSync(KEY_AI_ACTIVE_SESSION_ID, ''), '');
+    state.aiChatMessages = parseAiChatMessages(valueAsString(store.getSync(KEY_AI_CHAT_MESSAGES, '[]'), '[]'));
+    state.aiActiveMessageId = valueAsString(store.getSync(KEY_AI_ACTIVE_MESSAGE_ID, ''), '');
     state.treeVisible = valueAsBoolean(store.getSync(KEY_TREE_VISIBLE, state.treeVisible), state.treeVisible);
     state.treeWidth = clampNumber(valueAsNumber(store.getSync(KEY_TREE_WIDTH, state.treeWidth), state.treeWidth), 0, 560, state.treeWidth);
     state.previewCollapsed = valueAsBoolean(store.getSync(KEY_PREVIEW_COLLAPSED, state.previewCollapsed), state.previewCollapsed);
@@ -241,6 +322,15 @@ export function saveWorkspacePreferences(context: common.Context, state: Workspa
   try {
     const store = getStore(context);
     store.putSync(KEY_THEME, state.currentTheme === 'light' ? 'light' : 'dark');
+    store.putSync(KEY_APP_LANGUAGE, normalizeAppLanguage(state.appLanguage));
+    store.putSync(KEY_AI_BASE_URL, state.aiBaseUrl);
+    store.putSync(KEY_AI_API_KEY, state.aiApiKey);
+    store.putSync(KEY_AI_MODEL, state.aiModel);
+    store.putSync(KEY_AI_MARKDOWN_FONT_SIZE, clampNumber(state.aiMarkdownFontSize, 9, 24, 17));
+    store.putSync(KEY_AI_CHAT_SESSIONS, JSON.stringify(state.aiChatSessions.slice(-MAX_AI_CHAT_SESSIONS)));
+    store.putSync(KEY_AI_ACTIVE_SESSION_ID, state.aiActiveSessionId);
+    store.putSync(KEY_AI_CHAT_MESSAGES, JSON.stringify(state.aiChatMessages.slice(-MAX_AI_CHAT_MESSAGES)));
+    store.putSync(KEY_AI_ACTIVE_MESSAGE_ID, state.aiActiveMessageId);
     store.putSync(KEY_TREE_VISIBLE, state.treeVisible);
     store.putSync(KEY_TREE_WIDTH, clampNumber(state.treeWidth, 0, 560, 160));
     store.putSync(KEY_PREVIEW_COLLAPSED, state.previewCollapsed);

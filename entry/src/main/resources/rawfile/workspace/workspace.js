@@ -23,6 +23,7 @@
   var md;
   var editorModule;
   var editor;
+  var ai;
   var preview;
   var pdfExport;
   var layout;
@@ -153,6 +154,10 @@
     }
   });
 
+  ai = window.createWorkspaceAi({
+    editorModule: editorModule
+  });
+
   layout = window.createWorkspaceLayout({
     workspaceEl: workspaceEl,
     editorPaneEl: editorPaneEl,
@@ -223,6 +228,16 @@
     setExplorer: explorer.setExplorer,
     runSearchCommand: search.runCommand
   });
+
+  window.refreshWorkspaceViewport = function() {
+    layout.refreshLayout();
+  };
+  window.getWorkspaceAiDocumentContext = ai.getDocumentContext;
+  window.getWorkspaceAiSelectionContext = ai.getSelectionContext;
+  window.getWorkspaceAiEditorContext = ai.getEditorContext;
+  window.insertWorkspaceAiTextAtCursor = ai.insertAtCursor;
+  window.replaceWorkspaceAiSelection = ai.replaceSelection;
+  window.appendWorkspaceAiTextToDocument = ai.appendToDocument;
 
   theme.setTheme(document.body.dataset.colorMode || 'dark');
   layout.setLayout(50, false);

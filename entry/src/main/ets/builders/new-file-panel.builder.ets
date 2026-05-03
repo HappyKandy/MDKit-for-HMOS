@@ -1,9 +1,11 @@
 import { NewFileTemplateOption } from '../models/new-file-models';
 import { ColorScheme } from '../models/ui-models';
+import { t } from '../services/localization-service';
 
 @Component
 export struct NewFilePanel {
   colors: ColorScheme = new ColorScheme();
+  @Prop appLanguage: string = 'en';
   @Prop title: string = 'New File';
   @Prop options: NewFileTemplateOption[] = [];
   onSelect: (option: NewFileTemplateOption) => void = () => {};
@@ -12,7 +14,7 @@ export struct NewFilePanel {
   build() {
     Column() {
       Row() {
-        Text(this.title)
+        Text(this.title || t(this.appLanguage, 'new_file_title'))
           .fontSize(18)
           .fontColor(this.colors.foreground)
           .fontWeight(FontWeight.Medium)

@@ -172,6 +172,8 @@
         return;
       }
       explorerDragging = false;
+      explorerDividerEl.classList.remove('is-dragging');
+      explorerDividerEl.classList.remove('is-hot');
       if (!explorerVisible) {
         emit('tree-visibility:hide');
         onLayoutChange();
@@ -185,6 +187,10 @@
     }
 
     function finishExplorerSectionDrag() {
+      if (explorerSectionDividerEl) {
+        explorerSectionDividerEl.classList.remove('is-dragging');
+        explorerSectionDividerEl.classList.remove('is-hot');
+      }
       explorerSectionDragging = false;
     }
 
@@ -268,6 +274,7 @@
             return;
           }
           explorerSectionDragging = true;
+          explorerSectionDividerEl.classList.add('is-dragging');
           explorerSectionDividerEl.setPointerCapture(event.pointerId);
           event.preventDefault();
         });
@@ -286,6 +293,15 @@
 
         explorerSectionDividerEl.addEventListener('pointerup', finishExplorerSectionDrag);
         explorerSectionDividerEl.addEventListener('pointercancel', finishExplorerSectionDrag);
+        explorerSectionDividerEl.addEventListener('lostpointercapture', finishExplorerSectionDrag);
+        explorerSectionDividerEl.addEventListener('pointerenter', function() {
+          explorerSectionDividerEl.classList.add('is-hot');
+        });
+        explorerSectionDividerEl.addEventListener('pointerleave', function() {
+          if (!explorerSectionDragging) {
+            explorerSectionDividerEl.classList.remove('is-hot');
+          }
+        });
       }
 
       explorerDividerEl.addEventListener('pointerdown', function(event) {
@@ -293,6 +309,7 @@
           return;
         }
         explorerDragging = true;
+        explorerDividerEl.classList.add('is-dragging');
         explorerStartX = event.clientX;
         explorerStartWidth = explorerWidth;
         explorerDividerEl.setPointerCapture(event.pointerId);
@@ -317,6 +334,15 @@
 
       explorerDividerEl.addEventListener('pointerup', finishExplorerDrag);
       explorerDividerEl.addEventListener('pointercancel', finishExplorerDrag);
+      explorerDividerEl.addEventListener('lostpointercapture', finishExplorerDrag);
+      explorerDividerEl.addEventListener('pointerenter', function() {
+        explorerDividerEl.classList.add('is-hot');
+      });
+      explorerDividerEl.addEventListener('pointerleave', function() {
+        if (!explorerDragging) {
+          explorerDividerEl.classList.remove('is-hot');
+        }
+      });
     }
 
     bindEvents();

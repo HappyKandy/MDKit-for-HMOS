@@ -1,8 +1,10 @@
 import { ColorScheme } from '../models/ui-models';
+import { t } from '../services/localization-service';
 
 @Component
 export struct SearchPanel {
   colors: ColorScheme = new ColorScheme();
+  @Prop appLanguage: string = 'en';
   @Prop query: string = '';
   @Prop replaceText: string = '';
   @Prop matchCount: number = 0;
@@ -20,7 +22,7 @@ export struct SearchPanel {
       return '';
     }
     if (this.matchCount <= 0 || this.matchIndex < 0) {
-      return 'No results';
+      return t(this.appLanguage, 'search_no_results');
     }
     return `${this.matchIndex + 1}/${this.matchCount}`;
   }
@@ -28,7 +30,7 @@ export struct SearchPanel {
   build() {
     Column() {
       Row() {
-        Text('Search')
+        Text(t(this.appLanguage, 'search_title'))
           .fontSize(13)
           .fontColor(this.colors.foreground)
           .fontWeight(FontWeight.Medium)
@@ -55,7 +57,7 @@ export struct SearchPanel {
       .alignItems(VerticalAlign.Center)
 
       Row() {
-        TextInput({ text: this.query, placeholder: 'Find' })
+        TextInput({ text: this.query, placeholder: t(this.appLanguage, 'search_find') })
           .fontSize(13)
           .fontColor(this.colors.foreground)
           .placeholderColor(this.colors.secondary)
@@ -95,7 +97,7 @@ export struct SearchPanel {
       .margin({ top: 6 })
 
       Row() {
-        TextInput({ text: this.replaceText, placeholder: 'Replace' })
+        TextInput({ text: this.replaceText, placeholder: t(this.appLanguage, 'search_replace') })
           .fontSize(13)
           .fontColor(this.colors.foreground)
           .placeholderColor(this.colors.secondary)
@@ -107,7 +109,7 @@ export struct SearchPanel {
           .borderColor(this.colors.divider)
           .onChange(this.onReplaceTextChange)
 
-        Text('Replace')
+        Text(t(this.appLanguage, 'search_replace_button'))
           .fontSize(12)
           .fontColor(this.colors.foreground)
           .height(34)
@@ -118,7 +120,7 @@ export struct SearchPanel {
           .margin({ left: 8 })
           .onClick(this.onReplace)
 
-        Text('All')
+        Text(t(this.appLanguage, 'search_all'))
           .fontSize(12)
           .fontColor(this.colors.foreground)
           .height(34)

@@ -1,0 +1,58 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font-family: "Times New Roman", serif;
+}
+
+.ai-math-root {
+  width: 100%;
+  min-height: 100%;
+  box-sizing: border-box;
+}
+
+.ai-math-content {
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overflow-y: hidden;
+  text-align: center;
+}
+
+body[data-display-mode='inline'] .ai-math-content {
+  overflow: hidden;
+  text-align: left;
+  width: auto;
+  display: inline-block;
+}
+
+.ai-math-display {
+  display: inline-block;
+  max-width: 100%;
+  padding: 4px 0;
+}
+
+body[data-display-mode='inline'] .ai-math-display {
+  padding: 0;
+  line-height: 1;
+}
+
+.ai-math-empty,
+.ai-math-error {
+  padding: 10px 0;
+  text-align: center;
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+body[data-color-mode='dark'] .ai-math-content {
+  color: #007ACD;
+}
+
+body[data-color-mode='light'] .ai-math-content {
+  color: #007ACD;
+}

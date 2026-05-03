@@ -1,8 +1,17 @@
-import { RecentFileItem, RecentWorkspaceItem, WorkspacePreferencesState } from '../models/editor-models';
+import { RecentFileItem, RecentWorkspaceItem, StoredAiChatMessage, StoredAiChatSession, WorkspacePreferencesState } from '../models/editor-models';
 import { ImportedFileLink } from '../models/imported-file-models';
 
 export function createWorkspacePreferencesState(
   currentTheme: string,
+  appLanguage: string,
+  aiBaseUrl: string,
+  aiApiKey: string,
+  aiModel: string,
+  aiMarkdownFontSize: number,
+  aiChatSessions: StoredAiChatSession[],
+  aiActiveSessionId: string,
+  aiChatMessages: StoredAiChatMessage[],
+  aiActiveMessageId: string,
   treeVisible: boolean,
   treeWidth: number,
   previewCollapsed: boolean,
@@ -25,6 +34,15 @@ export function createWorkspacePreferencesState(
 ): WorkspacePreferencesState {
   const state = new WorkspacePreferencesState();
   state.currentTheme = currentTheme;
+  state.appLanguage = appLanguage;
+  state.aiBaseUrl = aiBaseUrl;
+  state.aiApiKey = aiApiKey;
+  state.aiModel = aiModel;
+  state.aiMarkdownFontSize = aiMarkdownFontSize;
+  state.aiChatSessions = [...aiChatSessions];
+  state.aiActiveSessionId = aiActiveSessionId;
+  state.aiChatMessages = [...aiChatMessages];
+  state.aiActiveMessageId = aiActiveMessageId;
   state.treeVisible = treeVisible;
   state.treeWidth = treeWidth;
   state.previewCollapsed = previewCollapsed;
@@ -50,6 +68,15 @@ export function createWorkspacePreferencesState(
 export function cloneWorkspacePreferencesState(state: WorkspacePreferencesState): WorkspacePreferencesState {
   return createWorkspacePreferencesState(
     state.currentTheme,
+    state.appLanguage,
+    state.aiBaseUrl,
+    state.aiApiKey,
+    state.aiModel,
+    state.aiMarkdownFontSize,
+    state.aiChatSessions,
+    state.aiActiveSessionId,
+    state.aiChatMessages,
+    state.aiActiveMessageId,
     state.treeVisible,
     state.treeWidth,
     state.previewCollapsed,

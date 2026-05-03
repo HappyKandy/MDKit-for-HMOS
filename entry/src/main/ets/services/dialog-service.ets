@@ -1,24 +1,32 @@
+import {
+  formatDeleteNodeMessage,
+  formatUnsavedTabMessage,
+  getSaveBackToOriginalFailedMessage,
+  t
+} from './localization-service';
+
 export function showUnsavedTabDialog(
+  appLanguage: string,
   fileName: string,
   onSave: () => void,
   onDontSave: () => void,
   onCancel: () => void = (): void => {}
 ): void {
   AlertDialog.show({
-    title: 'Save Changes?',
-    message: `Do you want to save the changes to "${fileName}" before closing?`,
+    title: t(appLanguage, 'dialog_save_changes_title'),
+    message: formatUnsavedTabMessage(appLanguage, fileName),
     alignment: DialogAlignment.Center,
     buttons: [
       {
-        value: 'Save',
+        value: t(appLanguage, 'dialog_save'),
         action: onSave
       },
       {
-        value: "Don't Save",
+        value: t(appLanguage, 'dialog_dont_save'),
         action: onDontSave
       },
       {
-        value: 'Cancel',
+        value: t(appLanguage, 'notice_cancel'),
         action: onCancel
       }
     ]
@@ -26,48 +34,79 @@ export function showUnsavedTabDialog(
 }
 
 export function showDeleteNodeDialog(
+  appLanguage: string,
   nodeName: string,
   isDir: boolean,
   onDelete: () => void,
   detailMessage: string = ''
 ): void {
-  const suffix = detailMessage ? `\n\n${detailMessage}` : '';
   AlertDialog.show({
-    title: 'Confirm Delete',
-    message: `Delete "${nodeName}"?${isDir ? ' Everything inside this folder will also be deleted.' : ''}${suffix}`,
+    title: t(appLanguage, 'dialog_confirm_delete_title'),
+    message: formatDeleteNodeMessage(appLanguage, nodeName, isDir, detailMessage),
     alignment: DialogAlignment.Center,
     buttons: [
-      { value: 'Cancel', action: (): void => {} },
-      { value: 'Delete', action: onDelete }
+      { value: t(appLanguage, 'notice_cancel'), action: (): void => {} },
+      { value: t(appLanguage, 'dialog_delete'), action: onDelete }
     ]
   });
 }
 
-export function showAboutDialog(): void {
+export function showAboutDialog(appLanguage: string): void {
   AlertDialog.show({
     title: 'MarkFlow',
-    message: 'A Markdown editor for HarmonyOS\nVersion 1.0.0',
+    message: t(appLanguage, 'dialog_about_message'),
     alignment: DialogAlignment.Center,
-    buttons: [{ value: 'OK', action: (): void => {} }]
+    buttons: [{ value: t(appLanguage, 'dialog_ok'), action: (): void => {} }]
   });
 }
 
-export function showFileSavingHelpDialog(title: string, message: string): void {
+export function showFileSavingHelpDialog(title: string, message: string, appLanguage: string): void {
   AlertDialog.show({
     title,
     message,
     alignment: DialogAlignment.Center,
-    buttons: [{ value: 'OK', action: (): void => {} }]
+    buttons: [{ value: t(appLanguage, 'dialog_ok'), action: (): void => {} }]
   });
 }
 
-export function showSaveBackToOriginalFailedDialog(): void {
+export function showSaveBackToOriginalFailedDialog(appLanguage: string): void {
   AlertDialog.show({
-    title: 'Save Back to Original',
-    message: 'MarkFlow could not write back to the original external file.\n\n' +
-      'HarmonyOS may have cleared the previous access to that file.\n\n' +
-      'Try "Save Back to Original..." again and choose the original location when prompted, or use "Save As..." to export a new file.',
+    title: t(appLanguage, 'dialog_save_back_title'),
+    message: getSaveBackToOriginalFailedMessage(appLanguage),
     alignment: DialogAlignment.Center,
-    buttons: [{ value: 'OK', action: (): void => {} }]
+    buttons: [{ value: t(appLanguage, 'dialog_ok'), action: (): void => {} }]
+  });
+}
+
+export function showPdfExportFailedDialog(appLanguage: string, detailMessage: string): void {
+  const zh = appLanguage === 'zh';
+  const fallback = zh ? 'MarkFlow 无法导出当前 PDF。' : 'MarkFlow could not export the current PDF.';
+  const detail = String(detailMessage || '').trim();
+  AlertDialog.show({
+    title: zh ? 'PDF 导出失败' : 'PDF Export Failed',
+    message: detail ? `${fallback}\n\n${detail}` : fallback,
+    alignment: DialogAlignment.Center,
+    buttons: [{ value: t(appLanguage, 'dialog_ok'), action: (): void => {} }]
+  });
+}
+
+export function showDeleteAiSessionDialog(
+  appLanguage: string,
+  sessionTitle: string,
+  onDelete: () => void
+): void {
+  const zh = appLanguage === 'zh';
+  const fallbackTitle = zh ? '新对话' : 'New Chat';
+  const normalizedTitle = String(sessionTitle || '').trim() || fallbackTitle;
+  AlertDialog.show({
+    title: zh ? '删除对话' : 'Delete Conversation',
+    message: zh ?
+      `确定删除对话“${normalizedTitle}”吗？此操作不可撤销。` :
+      `Delete conversation "${normalizedTitle}"? This action cannot be undone.`,
+    alignment: DialogAlignment.Center,
+    buttons: [
+      { value: t(appLanguage, 'notice_cancel'), action: (): void => {} },
+      { value: zh ? '删除' : 'Delete', action: onDelete }
+    ]
   });
 }

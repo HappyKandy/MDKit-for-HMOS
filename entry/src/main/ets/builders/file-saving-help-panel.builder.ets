@@ -1,5 +1,6 @@
 import { FileAccessHelpSection } from '../models/device-file-access-models';
 import { ColorScheme } from '../models/ui-models';
+import { t } from '../services/localization-service';
 
 function getAccentColor(colors: ColorScheme, accent: string): string {
   if (accent === 'copy') {
@@ -20,6 +21,7 @@ function getAccentColor(colors: ColorScheme, accent: string): string {
 @Component
 export struct FileSavingHelpPanel {
   colors: ColorScheme = new ColorScheme();
+  @Prop appLanguage: string = 'en';
   @Prop title: string = 'How File Saving Works';
   @Prop sections: FileAccessHelpSection[] = [];
   @Prop showClose: boolean = true;
@@ -57,14 +59,20 @@ export struct FileSavingHelpPanel {
     .margin({ bottom: 8 })
   }
 
+  private orangeToken(): string {
+    return this.appLanguage === 'zh' ? '橙色圆点' : 'orange dot';
+  }
+
+  private whiteToken(): string {
+    return this.appLanguage === 'zh' ? '白色圆点' : 'white dot';
+  }
+
   private getStatusLinePrefix(text: string): string {
-    const orangeToken = 'orange dot';
-    const whiteToken = 'white dot';
-    const orangeIndex = text.indexOf(orangeToken);
+    const orangeIndex = text.indexOf(this.orangeToken());
     if (orangeIndex >= 0) {
       return text.substring(0, orangeIndex);
     }
-    const whiteIndex = text.indexOf(whiteToken);
+    const whiteIndex = text.indexOf(this.whiteToken());
     if (whiteIndex >= 0) {
       return text.substring(0, whiteIndex);
     }
@@ -72,11 +80,11 @@ export struct FileSavingHelpPanel {
   }
 
   private getStatusLineToken(text: string): string {
-    if (text.indexOf('orange dot') >= 0) {
-      return 'orange dot';
+    if (text.indexOf(this.orangeToken()) >= 0) {
+      return this.orangeToken();
     }
-    if (text.indexOf('white dot') >= 0) {
-      return 'white dot';
+    if (text.indexOf(this.whiteToken()) >= 0) {
+      return this.whiteToken();
     }
     return '';
   }
@@ -114,7 +122,7 @@ export struct FileSavingHelpPanel {
       .height(40)
       .alignItems(VerticalAlign.Center)
 
-      Text('MarkFlow uses different file-saving rules depending on file origin and device type.')
+      Text(t(this.appLanguage, 'help_panel_subtitle'))
         .fontSize(12)
         .fontColor(this.colors.secondary)
         .width('100%')
@@ -138,9 +146,9 @@ export struct FileSavingHelpPanel {
 
               Column() {
                 ForEach(section.lines, (line: string) => {
-                  if (section.title === 'Tag Status' && line.includes('orange dot')) {
+                  if (section.accent === 'status' && line.includes(this.orangeToken())) {
                     this.statusLine(line, 'orange')
-                  } else if (section.title === 'Tag Status' && line.includes('white dot')) {
+                  } else if (section.accent === 'status' && line.includes(this.whiteToken())) {
                     this.statusLine(line, 'white')
                   } else {
                     this.bulletLine(line)
@@ -170,7 +178,7 @@ export struct FileSavingHelpPanel {
             Text(this.skipChecked ? '[x]' : '[ ]')
               .fontSize(13)
               .fontColor(this.colors.foreground)
-            Text("Don't show this again")
+            Text(t(this.appLanguage, 'notice_dont_show_again'))
               .fontSize(13)
               .fontColor(this.colors.foreground)
               .margin({ left: 8 })

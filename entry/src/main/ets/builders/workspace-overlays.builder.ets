@@ -4,6 +4,7 @@ import { SearchPanel } from './search-panel.builder';
 @Builder
 export function WorkspaceSearchOverlayBuilder(
   colors: ColorScheme,
+  appLanguage: string,
   query: string,
   replaceText: string,
   matchCount: number,
@@ -19,6 +20,7 @@ export function WorkspaceSearchOverlayBuilder(
   Column() {
     SearchPanel({
       colors: colors,
+      appLanguage: appLanguage,
       query: query,
       replaceText: replaceText,
       matchCount: matchCount,

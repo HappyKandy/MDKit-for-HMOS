@@ -6,6 +6,7 @@ import { RuntimeDeviceType } from '../models/device-file-access-models';
 import {
   setWorkspaceContent,
   setWorkspaceExplorer,
+  refreshWorkspaceViewport,
   runWorkspaceSearchCommand,
   setWorkspaceLayout,
   setWorkspaceEditorPreferences,
@@ -139,5 +140,16 @@ export function syncWorkspaceSearchCommand(
     runWorkspaceSearchCommand(webController, isReady, commandJson);
   } catch (err) {
     hilog.error(DOMAIN, TAG, 'runWorkspaceSearchCommand failed: %{public}s', JSON.stringify(err));
+  }
+}
+
+export function syncWorkspaceViewportRefresh(
+  webController: webview.WebviewController,
+  isReady: boolean
+): void {
+  try {
+    refreshWorkspaceViewport(webController, isReady);
+  } catch (err) {
+    hilog.error(DOMAIN, TAG, 'refreshWorkspaceViewport failed: %{public}s', JSON.stringify(err));
   }
 }

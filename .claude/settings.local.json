@@ -27,7 +27,9 @@
       "Read(//d/Users/ASUS/MDKit/**)",
       "Bash(done)",
       "Bash(cp /tmp/Harmony-Development-Assistant-Skill/skills/harmony-dev/SKILL.md \"D:/Users/ASUS/MDKit/.claude/skills/harmony-dev/\")",
-      "Bash(cp /tmp/Harmony-Development-Assistant-Skill/skills/harmony-dev/references/*.md \"D:/Users/ASUS/MDKit/.claude/skills/harmony-dev/references/\")"
+      "Bash(cp /tmp/Harmony-Development-Assistant-Skill/skills/harmony-dev/references/*.md \"D:/Users/ASUS/MDKit/.claude/skills/harmony-dev/references/\")",
+      "Bash(git checkout:*)",
+      "mcp__ide__getDiagnostics"
     ]
   }
 }

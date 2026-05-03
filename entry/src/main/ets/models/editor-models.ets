@@ -1,5 +1,20 @@
 import { ImportedFileLink } from './imported-file-models';
 
+export class StoredAiChatMessage {
+  id: string = '';
+  role: string = 'assistant';
+  title: string = '';
+  content: string = '';
+  writable: boolean = false;
+}
+
+export class StoredAiChatSession {
+  id: string = '';
+  title: string = '';
+  updatedAt: number = 0;
+  messages: StoredAiChatMessage[] = [];
+}
+
 export class OpenFile {
   name: string = '';
   uri: string = '';
@@ -68,6 +83,15 @@ export class RecentWorkspaceItem {
 
 export class WorkspacePreferencesState {
   currentTheme: string = 'dark';
+  appLanguage: string = 'zh';
+  aiBaseUrl: string = '';
+  aiApiKey: string = '';
+  aiModel: string = '';
+  aiMarkdownFontSize: number = 17;
+  aiChatSessions: StoredAiChatSession[] = [];
+  aiActiveSessionId: string = '';
+  aiChatMessages: StoredAiChatMessage[] = [];
+  aiActiveMessageId: string = '';
   treeVisible: boolean = true;
   treeWidth: number = 160;
   previewCollapsed: boolean = false;

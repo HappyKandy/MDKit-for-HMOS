@@ -95,3 +95,13 @@ export function runWorkspaceSearchCommand(
   const escaped = escapeJs(commandJson);
   webController.runJavaScript(`runSearchCommand(\`${escaped}\`)`);
 }
+
+export function refreshWorkspaceViewport(
+  webController: webview.WebviewController,
+  isReady: boolean
+): void {
+  if (!isReady) {
+    return;
+  }
+  webController.runJavaScript('window.refreshWorkspaceViewport()');
+}
