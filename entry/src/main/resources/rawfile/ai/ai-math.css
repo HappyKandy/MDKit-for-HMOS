@@ -37,8 +37,20 @@ body[data-display-mode='inline'] .ai-math-content {
 }
 
 body[data-display-mode='inline'] .ai-math-display {
+  max-width: none;
+  width: auto;
   padding: 0;
   line-height: 1;
+}
+
+body[data-display-mode='inline'] .ai-math-display .katex {
+  display: inline-flex;
+  white-space: nowrap;
+}
+
+body[data-display-mode='inline'] .ai-math-display .katex .base {
+  width: auto;
+  max-width: none;
 }
 
 .ai-math-empty,

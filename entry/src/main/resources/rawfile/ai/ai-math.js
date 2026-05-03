@@ -43,13 +43,19 @@
 
   window.measureAiMath = function () {
     const display = root.querySelector('.ai-math-display');
-    const target = display || root;
-    const rect = target.getBoundingClientRect();
-    const width = Math.ceil(Math.max(rect.width, target.scrollWidth || 0));
-    const height = Math.ceil(Math.max(rect.height, target.scrollHeight || 0));
+    const katex = root.querySelector('.katex');
+    const katexHtml = root.querySelector('.katex-html');
+    const targets = [root, display, katex, katexHtml].filter(Boolean);
+    let width = 0;
+    let height = 0;
+    targets.forEach((target) => {
+      const rect = target.getBoundingClientRect();
+      width = Math.max(width, rect.width, target.scrollWidth || 0, target.clientWidth || 0);
+      height = Math.max(height, rect.height, target.scrollHeight || 0, target.clientHeight || 0);
+    });
     return encodeURIComponent(JSON.stringify({
-      width: width,
-      height: height
+      width: Math.ceil(width + 4),
+      height: Math.ceil(height + 2)
     }));
   };
 

@@ -47,6 +47,47 @@ body[data-color-mode='light'] .workspace-header {
   border-bottom-color: #d4d4d4;
 }
 
+.workspace-history {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: stretch;
+  border-right: 1px solid #252526;
+}
+
+body[data-color-mode='light'] .workspace-history {
+  border-right-color: #d4d4d4;
+}
+
+.history-button {
+  flex: 0 0 var(--workspace-tab-height);
+  width: var(--workspace-tab-height);
+  padding: 0;
+  border: 0;
+  background: #181818;
+  color: #8f8f8f;
+  cursor: pointer;
+  font: 16px/1 sans-serif;
+}
+
+.history-button:hover {
+  color: #d4d4d4;
+  background: #212121;
+}
+
+body[data-color-mode='light'] .history-button {
+  background: #f3f3f3;
+  color: #666666;
+}
+
+body[data-color-mode='light'] .history-button:hover {
+  color: #222222;
+  background: #e8e8e8;
+}
+
+.workspace.no-active-file .history-button {
+  opacity: 0.45;
+}
+
 .tabs-scroll {
   flex: 1 1 auto;
   min-width: 0;

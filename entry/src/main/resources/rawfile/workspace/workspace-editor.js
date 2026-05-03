@@ -17,6 +17,9 @@
     var endSpacerLine = -1;
     var currentFileName = '';
     var currentLanguageId = 'markdown';
+    var isTouchDevice = ('ontouchstart' in window) ||
+      (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) ||
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
     var editor = CodeMirror.fromTextArea(textAreaEl, {
       mode: {
@@ -32,7 +35,8 @@
       tabSize: 2,
       scrollbarStyle: 'native',
       viewportMargin: 20,
-      cursorScrollMargin: 96
+      cursorScrollMargin: 96,
+      inputStyle: isTouchDevice ? 'contenteditable' : 'textarea'
     });
 
     if (typeof window.installWorkspaceAutoPair === 'function') {
@@ -373,6 +377,28 @@
       return true;
     }
 
+    function undo() {
+      if (!currentHasActiveFile) {
+        return false;
+      }
+      editor.undo();
+      editor.focus();
+      scheduleEndSpacerUpdate();
+      scheduleCursorComfort();
+      return true;
+    }
+
+    function redo() {
+      if (!currentHasActiveFile) {
+        return false;
+      }
+      editor.redo();
+      editor.focus();
+      scheduleEndSpacerUpdate();
+      scheduleCursorComfort();
+      return true;
+    }
+
     function setContent(content) {
       suppressChange = true;
       editor.setValue(content);
@@ -450,6 +476,8 @@
         scheduleCursorComfort();
       },
       insertAtCursor: insertAtCursor,
+      undo: undo,
+      redo: redo,
       refresh: function() {
         editor.refresh();
         scheduleEndSpacerUpdate();

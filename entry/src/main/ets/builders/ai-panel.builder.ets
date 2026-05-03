@@ -511,7 +511,7 @@ struct AiInlineMathWebView {
     width += (source.match(/\\sqrt/g) || []).length * (this.fontSize * 1.1);
     width += (source.match(/\\sum|\\int|\\prod|\\lim/g) || []).length * (this.fontSize * 0.9);
     width += (source.match(/\^|_/g) || []).length * 5;
-    return Math.max(20, Math.min(360, Math.round(width + 6)));
+    return Math.max(20, Math.min(520, Math.round(width + 16)));
   }
 
   private estimatedHeight(): number {
@@ -562,7 +562,7 @@ struct AiInlineMathWebView {
     await this.controller.runJavaScript(`window.setAiMathFormula(\`${escapedFormula}\`, ${this.fontSize}, false)`);
     const measured = this.parseMeasurement(await this.controller.runJavaScript('window.measureAiMath && window.measureAiMath()'));
     if (measured.width > 0) {
-      this.measuredWidth = Math.min(360, Math.max(12, measured.width));
+      this.measuredWidth = Math.min(520, Math.max(12, measured.width + 12));
     }
     if (measured.height > 0) {
       this.measuredHeight = Math.min(84, Math.max(this.fontSize + 8, measured.height));
@@ -842,6 +842,80 @@ struct AiQuoteBlock {
 }
 
 @Component
+struct AiTableMeasuredRow {
+  @Prop cells: string[] = [];
+  @Prop fontSize: number = 16;
+  @Prop colors: ColorScheme = new ColorScheme();
+  @Prop rowIndex: number = 0;
+  @Prop isHeader: boolean = false;
+  @Prop isLastRow: boolean = false;
+  @Prop columnAlignments: TextAlign[] = [];
+  @Prop columnWidths: number[] = [];
+  @State private rowHeight: number = 0;
+
+  private columnAlign(index: number): TextAlign {
+    return this.columnAlignments[index] ?? TextAlign.Start;
+  }
+
+  private columnWidth(index: number): number {
+    return this.columnWidths[index] ?? 120;
+  }
+
+  @Builder
+  private cellContent(content: string, align: TextAlign) {
+    Column() {
+      ForEach(splitTableCellLines(content), (line: string, lineIndex: number) => {
+        AiInlineMarkdownText({
+          content: line,
+          sizePx: this.fontSize,
+          textColor: this.colors.foreground,
+          lineHeightPx: this.fontSize + 10,
+          colors: this.colors,
+          textAlignValue: align
+        })
+          .margin({ bottom: lineIndex === splitTableCellLines(content).length - 1 ? 0 : 4 })
+      }, (line: string, lineIndex: number) => `${lineIndex}-${line}`)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  private cell(content: string, cellIndex: number) {
+    Column() {
+      this.cellContent(content, this.columnAlign(cellIndex))
+    }
+    .width(this.columnWidth(cellIndex))
+    .height(this.rowHeight > 0 ? this.rowHeight : undefined)
+    .alignItems(HorizontalAlign.Start)
+    .justifyContent(FlexAlign.Center)
+    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .backgroundColor(this.isHeader ? this.colors.hover : (this.rowIndex % 2 === 0 ? this.colors.editor : this.colors.menuBg))
+    .borderWidth({ right: cellIndex === this.cells.length - 1 ? 0 : 1, bottom: this.isLastRow ? 0 : 1 })
+    .borderColor(this.colors.divider)
+  }
+
+  build() {
+    Row() {
+      ForEach(this.cells, (cell: string, cellIndex: number) => {
+        this.cell(cell, cellIndex)
+      }, (_cell: string, cellIndex: number) => `cell-${cellIndex}`)
+    }
+    .width('100%')
+    .alignItems(VerticalAlign.Top)
+    .onAreaChange((_oldValue: Area, newValue: Area) => {
+      const nextHeight = Number(newValue.height);
+      if (this.rowHeight > 0) {
+        return;
+      }
+      if (!isNaN(nextHeight) && nextHeight > 0) {
+        this.rowHeight = nextHeight;
+      }
+    })
+  }
+}
+
+@Component
 struct AiTableBlock {
   @Prop colors: ColorScheme = new ColorScheme();
   @Prop headers: string[] = [];
@@ -922,76 +996,69 @@ struct AiTableBlock {
     return TextAlign.Start;
   }
 
-  @Builder
-  private cellContent(content: string, sizePx: number, align: TextAlign) {
-    Column() {
-      ForEach(splitTableCellLines(content), (line: string, lineIndex: number) => {
-        AiInlineMarkdownText({
-          content: line,
-          sizePx,
-          textColor: this.colors.foreground,
-          lineHeightPx: this.fontSize + 10,
-          colors: this.colors,
-          textAlignValue: align
-        })
-          .margin({ bottom: lineIndex === splitTableCellLines(content).length - 1 ? 0 : 4 })
-      }, (line: string, lineIndex: number) => `${lineIndex}-${line}`)
+  private normalizedHeader(): string[] {
+    const cells: string[] = [];
+    for (let index = 0; index < this.columnCount(); index += 1) {
+      cells.push(this.headers[index] || '');
     }
-    .width('100%')
-    .alignItems(HorizontalAlign.Start)
+    return cells;
   }
 
-  @Builder
-  private headerCell(content: string, index: number, isLastColumn: boolean) {
-    Column() {
-      this.cellContent(content, Math.max(14, this.fontSize - 1), this.columnAlign(index))
+  private normalizedRow(row: string[]): string[] {
+    const cells: string[] = [];
+    for (let index = 0; index < this.columnCount(); index += 1) {
+      cells.push(row[index] || '');
     }
-    .width(this.cellWidth(index))
-    .alignItems(HorizontalAlign.Start)
-    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-    .backgroundColor(this.colors.hover)
-    .borderWidth({ right: isLastColumn ? 0 : 1, bottom: 1 })
-    .borderColor(this.colors.divider)
+    return cells;
   }
 
-  @Builder
-  private bodyCell(content: string, rowIndex: number, cellIndex: number, isLastRow: boolean, isLastColumn: boolean) {
-    Column() {
-      this.cellContent(content, Math.max(14, this.fontSize - 1), this.columnAlign(cellIndex))
+  private resolvedColumnAlignments(): TextAlign[] {
+    const alignments: TextAlign[] = [];
+    for (let index = 0; index < this.columnCount(); index += 1) {
+      alignments.push(this.columnAlign(index));
     }
-    .width(this.cellWidth(cellIndex))
-    .alignItems(HorizontalAlign.Start)
-    .padding({ left: 12, right: 12, top: 10, bottom: 10 })
-    .backgroundColor(rowIndex % 2 === 0 ? this.colors.editor : this.colors.menuBg)
-    .borderWidth({ right: isLastColumn ? 0 : 1, bottom: isLastRow ? 0 : 1 })
-    .borderColor(this.colors.divider)
+    return alignments;
+  }
+
+  private resolvedColumnWidths(): number[] {
+    const widths: number[] = [];
+    for (let index = 0; index < this.columnCount(); index += 1) {
+      widths.push(this.cellWidth(index));
+    }
+    return widths;
+  }
+
+  private tableLayoutSignature(): string {
+    return this.resolvedColumnWidths().join('-');
   }
 
   build() {
     Scroll() {
       Column() {
         Column() {
-          Row() {
-            ForEach(this.headers, (header: string, index: number) => {
-              this.headerCell(header, index, index === this.headers.length - 1)
-            }, (_header: string, index: number) => `h-${index}`)
-          }
-          .width('100%')
+          ForEach([this.tableLayoutSignature()], (_signature: string) => {
+            AiTableMeasuredRow({
+              cells: this.normalizedHeader(),
+              fontSize: Math.max(14, this.fontSize - 1),
+              colors: this.colors,
+              isHeader: true,
+              isLastRow: false,
+              columnAlignments: this.resolvedColumnAlignments(),
+              columnWidths: this.resolvedColumnWidths()
+            })
+          }, (signature: string) => `header-${signature}`)
   
           ForEach(this.rows, (row: string[], rowIndex: number) => {
-            Row() {
-              ForEach(row, (cell: string, cellIndex: number) => {
-                this.bodyCell(
-                  cell,
-                  rowIndex,
-                  cellIndex,
-                  rowIndex === this.rows.length - 1,
-                  cellIndex === row.length - 1
-                )
-              }, (_cell: string, cellIndex: number) => `r-${rowIndex}-${cellIndex}`)
-            }
-            .width('100%')
-          }, (_row: string[], rowIndex: number) => `row-${rowIndex}`)
+            AiTableMeasuredRow({
+              cells: this.normalizedRow(row),
+              fontSize: Math.max(14, this.fontSize - 1),
+              colors: this.colors,
+              rowIndex,
+              isLastRow: rowIndex === this.rows.length - 1,
+              columnAlignments: this.resolvedColumnAlignments(),
+              columnWidths: this.resolvedColumnWidths()
+            })
+          }, (_row: string[], rowIndex: number) => `row-${rowIndex}-${this.tableLayoutSignature()}`)
         }
         .alignItems(HorizontalAlign.Start)
         .width(this.tableContentWidth())

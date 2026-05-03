@@ -1,6 +1,8 @@
 (function() {
   var workspaceEl = document.getElementById('workspace');
   var tabsStripEl = document.getElementById('tabs-strip');
+  var undoButtonEl = document.getElementById('undo-button');
+  var redoButtonEl = document.getElementById('redo-button');
   var previewToggleEl = document.getElementById('preview-toggle');
   var previewToggleIconEl = document.getElementById('preview-toggle-icon');
   var explorerPaneEl = document.getElementById('explorer-pane');
@@ -114,6 +116,18 @@
     editorModule.setContent(content);
     preview.renderPreview(content);
     preview.resetToTop();
+  }
+
+  if (undoButtonEl) {
+    undoButtonEl.addEventListener('click', function() {
+      editorModule.undo();
+    });
+  }
+
+  if (redoButtonEl) {
+    redoButtonEl.addEventListener('click', function() {
+      editorModule.redo();
+    });
   }
 
   previewToggleEl.addEventListener('click', function() {
